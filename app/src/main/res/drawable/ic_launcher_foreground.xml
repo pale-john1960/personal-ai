@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified neon-cat mark: a cat face with ears and whisker sparkles. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.55" android:scaleY="0.55" android:pivotX="54" android:pivotY="54">
+        <path
+            android:fillColor="#B388FF"
+            android:pathData="M30,38 L38,22 L46,34 A30,30 0 0 1 62,34 L70,22 L78,38 A28,28 0 1 0 30,38 Z" />
+        <path
+            android:fillColor="#1B1440"
+            android:pathData="M40,52 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+        <path
+            android:fillColor="#1B1440"
+            android:pathData="M68,52 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+        <path
+            android:fillColor="#F2C879"
+            android:pathData="M54,62 m-3,0 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0" />
+    </group>
+</vector>
