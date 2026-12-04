@@ -1,0 +1,304 @@
+package com.personalai.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.personalai.app.domain.Chat
+import com.personalai.app.ui.AppViewModel
+import com.personalai.app.ui.components.EmptyState
+import com.personalai.app.ui.components.PersonaAvatar
+import com.personalai.app.ui.theme.LocalThemeSpec
+import com.personalai.app.util.formatChatTime
+
+/** Chats list — All/Favorites/Pinned tabs, search, bottom navigation with
+ *  a centre "new" button, mirroring the reference mockup. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatsScreen(
+    vm: AppViewModel,
+    onOpenChat: (Long) -> Unit,
+    onExplore: () -> Unit,
+    onMemory: () -> Unit,
+    onSettings: () -> Unit,
+    onNewChat: () -> Unit,
+    onOpenDrawer: () -> Unit,
+) {
+    val chats by vm.chats.collectAsState()
+    val personas by vm.personas.collectAsState()
+    val spec = LocalThemeSpec.current
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var tab by rememberSaveable { mutableStateOf(0) }
+
+    val personasById = remember(personas) { personas.associateBy { it.id } }
+
+    val filtered = remember(chats, query, tab, personasById) {
+        val base = when (tab) {
+            1 -> chats.filter { it.favorite }
+            2 -> chats.filter { it.pinned }
+            else -> chats
+        }
+        if (query.isBlank()) base
+        else base.filter { chat ->
+            chat.title.contains(query, ignoreCase = true) ||
+                personasById[chat.personaId]?.name?.contains(query, ignoreCase = true) == true
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Chats",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onOpenDrawer) {
+                        Icon(Icons.Rounded.Menu, contentDescription = "Menu")
+                    }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search chats…") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                )
+                TabRow(
+                    selectedTabIndex = tab,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    indicator = { positions ->
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(positions[tab]),
+                            color = spec.gold,
+                        )
+                    },
+                    divider = {},
+                ) {
+                    listOf("All", "Favorites", "Pinned").forEachIndexed { index, label ->
+                        Tab(
+                            selected = tab == index,
+                            onClick = { tab = index },
+                            text = {
+                                Text(
+                                    label,
+                                    color = if (tab == index) spec.gold
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)) {
+                NavigationBarItem(
+                    selected = true,
+                    onClick = {},
+                    icon = { Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null) },
+                    label = { Text("Chats") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = spec.gold,
+                        selectedTextColor = spec.gold,
+                    ),
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onExplore,
+                    icon = { Icon(Icons.Rounded.Explore, contentDescription = null) },
+                    label = { Text("Explore") },
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onNewChat,
+                    icon = {
+                        FloatingActionButton(
+                            onClick = onNewChat,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = "New chat")
+                        }
+                    },
+                    label = { Text("") },
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onMemory,
+                    icon = { Icon(Icons.Rounded.Psychology, contentDescription = null) },
+                    label = { Text("Memories") },
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onSettings,
+                    icon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                    label = { Text("Profile") },
+                )
+            }
+        },
+    ) { padding ->
+        if (chats.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                EmptyState(
+                    icon = Icons.AutoMirrored.Rounded.Chat,
+                    title = "No chats yet",
+                    subtitle = "Pick a companion or a scenario from Explore to start chatting.",
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(filtered, key = { it.id }) { chat ->
+                    ChatRow(
+                        chat = chat,
+                        personaName = personasById[chat.personaId]?.name ?: chat.title,
+                        avatarAsset = personasById[chat.personaId]?.avatarAsset,
+                        lastMessageAt = chat.lastMessageAt,
+                        onClick = { onOpenChat(chat.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatRow(
+    chat: Chat,
+    personaName: String,
+    avatarAsset: String?,
+    lastMessageAt: Long,
+    onClick: () -> Unit,
+) {
+    val spec = LocalThemeSpec.current
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PersonaAvatar(
+                name = personaName,
+                avatarAsset = avatarAsset,
+                colorIndex = personaName.hashCode(),
+                size = 46.dp,
+                borderWidth = 1.5.dp,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = chat.title.ifBlank { personaName },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (chat.pinned) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Rounded.PushPin,
+                            contentDescription = "Pinned",
+                            modifier = Modifier.size(12.dp),
+                            tint = spec.gold,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = chat.lastMessagePreview.ifBlank { "Tap to continue the conversation" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = formatChatTime(lastMessageAt),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

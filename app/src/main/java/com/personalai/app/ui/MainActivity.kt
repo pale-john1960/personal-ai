@@ -1,0 +1,315 @@
+package com.personalai.app.ui
+
+import android.app.Application
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.personalai.app.data.AppContainer
+import com.personalai.app.ui.screens.AboutScreen
+import com.personalai.app.ui.screens.ChatScreen
+import com.personalai.app.ui.screens.ChatsScreen
+import com.personalai.app.ui.screens.ExploreScreen
+import com.personalai.app.ui.screens.MemoryScreen
+import com.personalai.app.ui.screens.ModelEditorScreen
+import com.personalai.app.ui.screens.ModelsScreen
+import com.personalai.app.ui.screens.PersonaEditorScreen
+import com.personalai.app.ui.screens.SettingsScreen
+import com.personalai.app.ui.screens.WelcomeScreen
+import com.personalai.app.ui.theme.PersonalAiTheme
+import kotlinx.coroutines.launch
+
+class PersonalAiApplication : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}
+
+object Routes {
+    const val WELCOME = "welcome"
+    const val CHATS = "chats"
+    const val EXPLORE = "explore"
+    const val CHAT = "chat/{chatId}"
+    const val PERSONA_NEW = "persona/new?scenarioId={scenarioId}"
+    const val PERSONA_EDIT = "persona/{personaId}"
+    const val MODELS = "models"
+    const val MODEL_ADD = "model/add"
+    const val MODEL_EDIT = "model/{modelId}"
+    const val MEMORY = "memory"
+    const val SETTINGS = "settings"
+    const val ABOUT = "about"
+
+    fun chat(chatId: Long) = "chat/$chatId"
+    fun personaNew(scenarioId: String? = null) =
+        if (scenarioId == null) "persona/new" else "persona/new?scenarioId=$scenarioId"
+    fun persona(personaId: Long) = "persona/$personaId"
+    fun model(modelId: Long) = "model/$modelId"
+}
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels { AppViewModel.factory((application as PersonalAiApplication).container) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val settings by vm.settings.collectAsState()
+            PersonalAiTheme(themeId = settings.themeId) {
+                AppRoot(vm)
+            }
+        }
+    }
+}
+
+private data class DrawerEntry(val label: String, val icon: ImageVector, val route: String)
+
+@Composable
+private fun AppRoot(vm: AppViewModel) {
+    val nav = rememberNavController()
+    val snackbar = remember { SnackbarHostState() }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        vm.events.collect { message -> snackbar.showSnackbar(message) }
+    }
+
+    val settings by vm.settings.collectAsState()
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                AppDrawerContent(vm, nav) { scope.launch { drawerState.close() } }
+            }
+        },
+    ) {
+        androidx.compose.material3.Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding ->
+            NavHost(
+                navController = nav,
+                startDestination = if (settings.welcomeSeen) Routes.CHATS else Routes.WELCOME,
+                modifier = Modifier.padding(padding),
+            ) {
+                composable(Routes.WELCOME) {
+                    WelcomeScreen(
+                        onGetStarted = {
+                            vm.updateSettings { it.copy(welcomeSeen = true) }
+                            nav.navigate(Routes.CHATS) {
+                                popUpTo(Routes.WELCOME) { inclusive = true }
+                            }
+                        },
+                        onSettings = { nav.navigate(Routes.SETTINGS) },
+                    )
+                }
+                composable(Routes.CHATS) {
+                    ChatsScreen(
+                        vm = vm,
+                        onOpenChat = { nav.navigate(Routes.chat(it)) },
+                        onExplore = { nav.navigate(Routes.EXPLORE) },
+                        onMemory = { nav.navigate(Routes.MEMORY) },
+                        onSettings = { nav.navigate(Routes.SETTINGS) },
+                        onNewChat = { nav.navigate(Routes.EXPLORE) },
+                        onOpenDrawer = { scope.launch { drawerState.open() } },
+                    )
+                }
+                composable(Routes.EXPLORE) {
+                    ExploreScreen(
+                        vm = vm,
+                        onOpenChat = { nav.navigate(Routes.chat(it)) },
+                        onCreatePersona = { scenarioId -> nav.navigate(Routes.personaNew(scenarioId)) },
+                        onEditPersona = { nav.navigate(Routes.persona(it)) },
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(
+                    Routes.CHAT,
+                    arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
+                ) { entry ->
+                    val chatId = entry.arguments?.getLong("chatId") ?: return@composable
+                    ChatScreen(
+                        vm = vm,
+                        chatId = chatId,
+                        onBack = { nav.popBackStack() },
+                        onEditPersona = { nav.navigate(Routes.persona(it)) },
+                        onOpenDrawer = { scope.launch { drawerState.open() } },
+                    )
+                }
+                composable(
+                    Routes.PERSONA_NEW,
+                    arguments = listOf(
+                        navArgument("scenarioId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        }
+                    ),
+                ) { entry ->
+                    PersonaEditorScreen(
+                        vm = vm,
+                        personaId = null,
+                        initialScenarioId = entry.arguments?.getString("scenarioId"),
+                        onDone = { nav.popBackStack() },
+                    )
+                }
+                composable(
+                    Routes.PERSONA_EDIT,
+                    arguments = listOf(navArgument("personaId") { type = NavType.LongType }),
+                ) { entry ->
+                    PersonaEditorScreen(
+                        vm = vm,
+                        personaId = entry.arguments?.getLong("personaId") ?: return@composable,
+                        initialScenarioId = null,
+                        onDone = { nav.popBackStack() },
+                    )
+                }
+                composable(Routes.MODELS) {
+                    ModelsScreen(
+                        vm = vm,
+                        onBack = { nav.popBackStack() },
+                        onAddModel = { nav.navigate(Routes.MODEL_ADD) },
+                        onEditModel = { nav.navigate(Routes.model(it)) },
+                    )
+                }
+                composable(Routes.MODEL_ADD) {
+                    ModelEditorScreen(
+                        vm = vm,
+                        modelId = null,
+                        onDone = { nav.popBackStack() },
+                    )
+                }
+                composable(
+                    Routes.MODEL_EDIT,
+                    arguments = listOf(navArgument("modelId") { type = NavType.LongType }),
+                ) { entry ->
+                    ModelEditorScreen(
+                        vm = vm,
+                        modelId = entry.arguments?.getLong("modelId") ?: return@composable,
+                        onDone = { nav.popBackStack() },
+                    )
+                }
+                composable(Routes.MEMORY) {
+                    MemoryScreen(vm = vm, onBack = { nav.popBackStack() })
+                }
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(vm = vm, onBack = { nav.popBackStack() })
+                }
+                composable(Routes.ABOUT) {
+                    AboutScreen(onBack = { nav.popBackStack() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppDrawerContent(
+    vm: AppViewModel,
+    nav: NavHostController,
+    close: () -> Unit,
+) {
+    val chats by vm.chats.collectAsState()
+    val personas by vm.personas.collectAsState()
+
+    // Header: the most recent persona (or the favourite) with an "Online" dot,
+    // mirroring the reference mockup's drawer.
+    val headerPersona = remember(chats, personas) {
+        val latestChat = chats.firstOrNull()
+        personas.firstOrNull { it.id == latestChat?.personaId }
+            ?: personas.firstOrNull { it.isFavorite }
+            ?: personas.firstOrNull()
+    }
+
+    androidx.compose.foundation.layout.Column(modifier = Modifier.padding(16.dp)) {
+        headerPersona?.let { persona ->
+            com.personalai.app.ui.components.PersonaAvatar(
+                name = persona.name,
+                avatarAsset = persona.avatarAsset,
+                colorIndex = persona.name.hashCode(),
+                size = 56.dp,
+            )
+            Text(
+                text = persona.name,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            com.personalai.app.ui.components.StatusDot(text = "Online")
+        }
+        androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+    }
+
+    val entries = listOf(
+        DrawerEntry("New Chat", Icons.Rounded.Add, Routes.EXPLORE),
+        DrawerEntry("My Companions", Icons.Rounded.Pets, Routes.EXPLORE),
+        DrawerEntry("Model Manager", Icons.Rounded.Memory, Routes.MODELS),
+        DrawerEntry("Memory", Icons.Rounded.Psychology, Routes.MEMORY),
+        DrawerEntry("Settings", Icons.Rounded.Settings, Routes.SETTINGS),
+        DrawerEntry("About", Icons.Rounded.Info, Routes.ABOUT),
+    )
+    entries.forEach { entry ->
+        NavigationDrawerItem(
+            icon = { Icon(entry.icon, contentDescription = null) },
+            label = { Text(entry.label) },
+            selected = false,
+            onClick = {
+                close()
+                nav.navigate(entry.route)
+            },
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    }
+    TextButton(
+        onClick = {
+            close()
+            vm.notify(
+                "Import/Export arrives in a later phase — memories export lives on the Memory screen."
+            )
+        },
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Icon(Icons.Rounded.IosShare, contentDescription = null)
+        Text("Import / Export", modifier = Modifier.padding(start = 12.dp))
+    }
+}
