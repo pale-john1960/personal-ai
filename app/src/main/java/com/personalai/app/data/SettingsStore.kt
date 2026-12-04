@@ -1,0 +1,74 @@
+package com.personalai.app.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+/** App-wide settings persisted in DataStore Preferences. Theme, prompts,
+ *  language, notification toggles, privacy mode, onboarding flag. */
+data class AppSettings(
+    val themeId: String = "sakura_night",
+    val globalSystemPrompt: String = "",
+    val memoryEnabled: Boolean = true,
+    val languageTag: String = "en",
+    val autoSaveChats: Boolean = true,
+    val notificationsEnabled: Boolean = true,
+    val soundEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = false,
+    val privacyMode: Boolean = false,
+    val welcomeSeen: Boolean = false,
+)
+
+class SettingsStore(private val context: Context) {
+    private object Keys {
+        val THEME = stringPreferencesKey("theme_id")
+        val GLOBAL_PROMPT = stringPreferencesKey("global_system_prompt")
+        val MEMORY = booleanPreferencesKey("memory_enabled")
+        val LANGUAGE = stringPreferencesKey("language_tag")
+        val AUTO_SAVE = booleanPreferencesKey("auto_save_chats")
+        val NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
+        val SOUND = booleanPreferencesKey("sound_enabled")
+        val VIBRATION = booleanPreferencesKey("vibration_enabled")
+        val PRIVACY = booleanPreferencesKey("privacy_mode")
+        val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
+    }
+
+    private fun read(p: Preferences): AppSettings = AppSettings(
+        themeId = p[Keys.THEME] ?: "sakura_night",
+        globalSystemPrompt = p[Keys.GLOBAL_PROMPT] ?: "",
+        memoryEnabled = p[Keys.MEMORY] ?: true,
+        languageTag = p[Keys.LANGUAGE] ?: "en",
+        autoSaveChats = p[Keys.AUTO_SAVE] ?: true,
+        notificationsEnabled = p[Keys.NOTIFICATIONS] ?: true,
+        soundEnabled = p[Keys.SOUND] ?: true,
+        vibrationEnabled = p[Keys.VIBRATION] ?: false,
+        privacyMode = p[Keys.PRIVACY] ?: false,
+        welcomeSeen = p[Keys.WELCOME_SEEN] ?: false,
+    )
+
+    val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p -> read(p) }
+
+    suspend fun update(transform: (AppSettings) -> AppSettings) {
+        context.settingsDataStore.edit { p ->
+            val next = transform(read(p))
+            p[Keys.THEME] = next.themeId
+            p[Keys.GLOBAL_PROMPT] = next.globalSystemPrompt
+            p[Keys.MEMORY] = next.memoryEnabled
+            p[Keys.LANGUAGE] = next.languageTag
+            p[Keys.AUTO_SAVE] = next.autoSaveChats
+            p[Keys.NOTIFICATIONS] = next.notificationsEnabled
+            p[Keys.SOUND] = next.soundEnabled
+            p[Keys.VIBRATION] = next.vibrationEnabled
+            p[Keys.PRIVACY] = next.privacyMode
+            p[Keys.WELCOME_SEEN] = next.welcomeSeen
+        }
+    }
+}
