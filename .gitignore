@@ -17,8 +17,6 @@ captures/
 *.gguf
 *.bin
 
-# Bundled artwork is fetched at build time (scripts/fetch-assets.sh)
-app/src/main/assets/artwork/
 
 # Gradle wrapper jar is binary — regenerate with scripts/setup-gradle-wrapper.sh
 gradle/wrapper/gradle-wrapper.jar
