@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
@@ -67,6 +68,7 @@ import com.personalai.app.ui.theme.LocalThemeSpec
  * custom greeting, and the **link to exactly one model** — many personas
  * can share a model; a persona can be re-pointed at any time.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PersonaEditorScreen(
     vm: AppViewModel,
