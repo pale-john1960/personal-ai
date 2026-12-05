@@ -198,3 +198,48 @@ early and often; never keep the only copy of code on a sandbox disk.**
   Image for vision models; Keystore-backed API keys; full JSON
   import/export; per-chat direction override UI; auto-speak TTS option.
 - Owner to run the first on-device smoke checklist (docs/PLAN.md).
+
+## 2026-12-05 — Session 3: v0.2 — real models, functional settings, visual fixes
+
+### Owner feedback addressed
+- **"No way to add the actual model"** → built the full pipeline:
+  - `ModelCatalog`: 4 verified `litert-community` `.litertlm` models with
+    real HF URLs + sizes (Gemma 3 270M · 289 MB, Llama 3.2 1B · 919 MB,
+    Qwen 2.5 1.5B · 1.5 GB, Gemma 4 E2B · 2.5 GB).
+  - `ModelDownloader`: HTTP Range resume (`.tmp` partials survive
+    cancel/app death), progress %, cooperative cancellation, UA header.
+  - **SAF import fixed properly**: picked `content://` files are now
+    COPIED into `filesDir/models/` and the real filesystem path is used —
+    the old flow dead-ended at the content:// warning.
+  - `ModelDownloadScreen` ("Get a Model"): Download/Pause/Resume + ready
+    state + auto-registration in Model Manager.
+  - Discoverability: chat-header engine status is now **tappable → Model
+    Manager**; Models screen has Download + Add-manually CTAs.
+- **Avatars never showed** — root cause: asset requests missed the
+  `avatars/` folder prefix, so every portrait silently fell back to the
+  coloured initial. Fixed in domain + seed.
+- **Settings "not functional / messed up"** — every visible control is now
+  wired: theme picker switches the app; Sound/Vibration actually play on
+  replies; Privacy mode hides chats-list previews; removed the fake
+  Auto-save + Notifications rows; distinct icons (was one Tune icon for
+  everything); simplified sections.
+- **"Backgrounds not used"** — Persona now has a `backgroundAsset` (Room
+  schema v2) with a picker in the AI Profile; the chat screen got the
+  mockup-style **cover header** (artwork + scrim + avatar + italic gold
+  tagline), using the persona background or the theme artwork.
+
+### Not done (honest)
+- **Emulator visual pass**: no `/dev/kvm` in this VM; software-rendered
+  emulator on 2 cores/4 GB is not viable alongside Gradle. Verification
+  remains compile + on-device. Consider Paparazzi screenshot tests next.
+- Room v2 uses destructive migration — existing debug installs lose data
+  on upgrade (acceptable pre-release; fresh install recommended).
+
+### Ops notes
+- Sandbox wiped a 4th time; repo + toolchain (JDK/SDK/Gradle + Gradle
+  dependency cache via `GRADLE_USER_HOME`) now live INSIDE
+  `/home/z/my-project/toolchain/` and `/home/z/my-project/android-app/`
+  — the only locations that survive resets. Build script:
+  `/home/z/my-project/toolchain/build-apk.sh` (detached, retries, copies
+  APK to `public/`). Kotlin gotcha logged: named args don't work on Java
+  constructors (`FileOutputStream(file, append = b)` fails).
