@@ -103,13 +103,13 @@ fun ModelEditorScreen(
         capabilities = caps,
     )
 
-    // SAF picker for local model files. NOTE: the picker returns a content://
-    // URI the native engine can't open — we surface the absolute-path need.
+    // SAF picker: the picked content:// URI is COPIED into app storage and
+    // replaced by the real filesystem path the native engine can open.
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            localPath = uri.toString()
+            vm.importModelFromUri(uri) { path -> if (path != null) localPath = path }
         }
     }
 
@@ -193,10 +193,9 @@ fun ModelEditorScreen(
                     supportingText = {
                         Text(
                             if (localPath.startsWith("content://")) {
-                                "That's a picker URI — the on-device engine needs an absolute " +
-                                    "file path like /storage/emulated/0/models/model.litertlm."
+                                "That's a picker URI — use Browse so the file is copied into app storage."
                             } else {
-                                "An absolute path on this device."
+                                "Picked files are copied into app storage; typed paths must be absolute."
                             }
                         )
                     },

@@ -1,0 +1,223 @@
+package com.personalai.app.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.personalai.app.engine.ModelCatalog
+import com.personalai.app.ui.AppViewModel
+import com.personalai.app.ui.components.GlassCard
+import com.personalai.app.ui.components.SectionHeader
+import com.personalai.app.ui.theme.LocalThemeSpec
+
+/** Get a real model — the built-in downloader (resume + progress) for
+ *  verified Hugging Face `.litertlm` files, plus file import. This is the
+ *  screen that turns the demo app into a real on-device AI app. */
+@Composable
+fun ModelDownloadScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+) {
+    val downloads by vm.downloads.collectAsState()
+    val importProgress by vm.importProgress.collectAsState()
+    val models by vm.models.collectAsState()
+    val spec = LocalThemeSpec.current
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) vm.importModelFromUri(uri) { }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+                Text(
+                    text = "Get a Model",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = "Real on-device AI — download a verified LiteRT-LM model " +
+                    "(runs fully offline once loaded) or import your own .litertlm file. " +
+                    "Models come from Hugging Face under their own licenses.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
+
+        item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                OutlinedButton(
+                    onClick = { picker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = importProgress == null,
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (importProgress != null) "Importing… $importProgress%"
+                        else "Import a model file (.litertlm)"
+                    )
+                }
+            }
+        }
+
+        item { SectionHeader("Starter models · verified downloads", icon = Icons.Rounded.CloudDownload) }
+
+        items(ModelCatalog.MODELS, key = { it.id }) { model ->
+            val state = downloads[model.id]
+            val registered = models.any { it.localPath?.endsWith(model.file) == true }
+            val isDownloaded = vm.isCatalogDownloaded(model) || state?.percent == 100
+            CatalogRow(
+                model = model,
+                statePercent = state?.percent ?: 0,
+                error = state?.error,
+                downloaded = isDownloaded,
+                registered = registered,
+                onPause = { vm.cancelDownload(model.id) },
+                onDownload = { vm.startDownload(model) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CatalogRow(
+    model: com.personalai.app.engine.CatalogModel,
+    statePercent: Int,
+    error: String?,
+    downloaded: Boolean,
+    registered: Boolean,
+    onPause: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    val spec = LocalThemeSpec.current
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = model.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = ModelCatalog.formatSize(model.sizeBytes) + " · " +
+                            model.blurb,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                when {
+                    downloaded -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = androidx.compose.ui.graphics.Color(0xFF66BB6A),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            " Ready",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = androidx.compose.ui.graphics.Color(0xFF66BB6A),
+                        )
+                    }
+                    statePercent in 1..99 -> IconButton(onClick = onPause) {
+                        Icon(Icons.Rounded.Pause, contentDescription = "Pause download")
+                    }
+                    else -> Button(onClick = onDownload) {
+                        Text("Download")
+                    }
+                }
+            }
+
+            if (!downloaded && statePercent > 0) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { statePercent / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = spec.gold,
+                )
+                Text(
+                    text = "$statePercent%" + (error?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (error != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            } else if (error != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onDownload) { Text("Resume") }
+            }
+
+            if (registered) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Registered in Model Manager — link it to a persona from any AI Profile.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = spec.gold.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
+}

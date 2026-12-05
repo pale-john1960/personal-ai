@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Memory
@@ -52,6 +55,7 @@ fun ModelsScreen(
     onBack: () -> Unit,
     onAddModel: () -> Unit,
     onEditModel: (Long) -> Unit,
+    onDownloadModel: () -> Unit,
 ) {
     val models by vm.models.collectAsState()
     val spec = LocalThemeSpec.current
@@ -77,8 +81,11 @@ fun ModelsScreen(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = onDownloadModel) {
+                Icon(Icons.Rounded.CloudDownload, contentDescription = "Download a model", tint = spec.gold)
+            }
             IconButton(onClick = onAddModel) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add model", tint = spec.gold)
+                Icon(Icons.Rounded.Add, contentDescription = "Add model manually", tint = spec.gold)
             }
         }
 
@@ -94,9 +101,21 @@ fun ModelsScreen(
             EmptyState(
                 icon = Icons.Rounded.Memory,
                 title = "No models yet",
-                subtitle = "Add a local .litertlm model or an API provider — or keep " +
-                    "chatting with the demo engine.",
+                subtitle = "Download a real on-device model (works fully offline) or " +
+                    "add an API provider — or keep chatting with the demo engine.",
             )
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onDownloadModel, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.CloudDownload, null, Modifier.height(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Download a starter model")
+                }
+                OutlinedButton(onClick = onAddModel, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Add, null, Modifier.height(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add a model or API manually")
+                }
+            }
         } else {
             LazyColumn(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),

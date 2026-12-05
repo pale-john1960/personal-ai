@@ -47,6 +47,7 @@ import com.personalai.app.ui.screens.ChatScreen
 import com.personalai.app.ui.screens.ChatsScreen
 import com.personalai.app.ui.screens.ExploreScreen
 import com.personalai.app.ui.screens.MemoryScreen
+import com.personalai.app.ui.screens.ModelDownloadScreen
 import com.personalai.app.ui.screens.ModelEditorScreen
 import com.personalai.app.ui.screens.ModelsScreen
 import com.personalai.app.ui.screens.PersonaEditorScreen
@@ -74,6 +75,7 @@ object Routes {
     const val PERSONA_EDIT = "persona/{personaId}"
     const val MODELS = "models"
     const val MODEL_ADD = "model/add"
+    const val MODEL_DOWNLOAD = "models/download"
     const val MODEL_EDIT = "model/{modelId}"
     const val MEMORY = "memory"
     const val SETTINGS = "settings"
@@ -175,6 +177,7 @@ private fun AppRoot(vm: AppViewModel) {
                         onBack = { nav.popBackStack() },
                         onEditPersona = { nav.navigate(Routes.persona(it)) },
                         onOpenDrawer = { scope.launch { drawerState.open() } },
+                        onOpenModels = { nav.navigate(Routes.MODELS) },
                     )
                 }
                 composable(
@@ -211,7 +214,11 @@ private fun AppRoot(vm: AppViewModel) {
                         onBack = { nav.popBackStack() },
                         onAddModel = { nav.navigate(Routes.MODEL_ADD) },
                         onEditModel = { nav.navigate(Routes.model(it)) },
+                        onDownloadModel = { nav.navigate(Routes.MODEL_DOWNLOAD) },
                     )
+                }
+                composable(Routes.MODEL_DOWNLOAD) {
+                    ModelDownloadScreen(vm = vm, onBack = { nav.popBackStack() })
                 }
                 composable(Routes.MODEL_ADD) {
                     ModelEditorScreen(

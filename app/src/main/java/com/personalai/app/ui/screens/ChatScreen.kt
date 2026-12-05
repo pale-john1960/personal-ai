@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
@@ -92,6 +93,7 @@ fun ChatScreen(
     onBack: () -> Unit,
     onEditPersona: (Long) -> Unit,
     onOpenDrawer: () -> Unit,
+    onOpenModels: () -> Unit,
 ) {
     val context = LocalContext.current
     val spec = LocalThemeSpec.current
@@ -208,7 +210,13 @@ fun ChatScreen(
                                 )
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onOpenModels)
+                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                        ) {
                             if (generating) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(10.dp),
@@ -217,10 +225,17 @@ fun ChatScreen(
                                 Spacer(Modifier.width(6.dp))
                             }
                             StatusDot(text = engineStatus, active = !generating)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.Rounded.Edit,
+                                contentDescription = "Manage models",
+                                modifier = Modifier.size(11.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            )
                         }
                     }
                     IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit AI profile")
+                        Icon(Icons.Rounded.Menu, contentDescription = "Menu")
                     }
                     if (persona != null) {
                         IconButton(onClick = { onEditPersona(persona.id) }) {

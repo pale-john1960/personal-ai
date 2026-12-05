@@ -92,6 +92,23 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private var lastFailed: Pair<Long, String>? = null
     private var tts: TextToSpeech? = null
 
+    private val downloader = com.personalai.app.data.ModelDownloader(container.appContext)
+    private val downloadJobs = mutableMapOf<String, Job>()
+
+    data class DownloadUi(
+        val modelId: String,
+        val percent: Int,
+        val downloaded: Long,
+        val total: Long,
+        val error: String? = null,
+    )
+
+    private val _downloads = MutableStateFlow<Map<String, DownloadUi>>(emptyMap())
+    val downloads: StateFlow<Map<String, DownloadUi>> = _downloads
+
+    private val _importProgress = MutableStateFlow<Int?>(null)
+    val importProgress: StateFlow<Int?> = _importProgress
+
     init {
         viewModelScope.launch { seedIfEmpty() }
     }
@@ -356,6 +373,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         )
                     }
                     lastFailed = null
+                    playReplyFeedback()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Stop button: persist whatever streamed so far.
@@ -383,6 +401,70 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 _streamingImage.value = null
                 _pendingChoices.value = emptyList()
             }
+        }
+    }
+
+    // --- Real models: catalog download + SAF import ----------------------------
+
+    fun isCatalogDownloaded(model: com.personalai.app.engine.CatalogModel): Boolean =
+        downloader.isDownloaded(model.file)
+
+    fun startDownload(model: com.personalai.app.engine.CatalogModel, onReady: (() -> Unit)? = null) {
+        if (downloadJobs[model.id]?.isActive == true) return
+        downloadJobs[model.id] = viewModelScope.launch {
+            val dest = downloader.fileFor(model.file)
+            _downloads.value = _downloads.value + (model.id to DownloadUi(model.id, 0, 0, model.sizeBytes))
+            try {
+                downloader.download(model.url, dest) { pct, d, t ->
+                    _downloads.value = _downloads.value +
+                        (model.id to DownloadUi(model.id, pct, d, t))
+                }
+                val alreadyRegistered = models.value.any { it.localPath == dest.absolutePath }
+                if (!alreadyRegistered) {
+                    repo.saveModel(
+                        AiModel(
+                            name = model.name,
+                            source = ModelSource.LOCAL,
+                            localPath = dest.absolutePath,
+                            contextSize = model.recommendedContext,
+                            capabilities = model.capabilities,
+                        )
+                    )
+                }
+                _downloads.value = _downloads.value +
+                    (model.id to DownloadUi(model.id, 100, model.sizeBytes, model.sizeBytes))
+                notify("${model.name} is ready — link it to a persona in the AI Profile.")
+                onReady?.invoke()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Stop: keep the .tmp partial; state keeps last percent for Resume.
+                _downloads.value = _downloads.value + (
+                    model.id to (_downloads.value[model.id]?.copy(error = "Paused — tap to resume") 
+                        ?: DownloadUi(model.id, 0, 0, model.sizeBytes, "Paused"))
+                    )
+            } catch (e: Exception) {
+                _downloads.value = _downloads.value + (
+                    model.id to DownloadUi(model.id, _downloads.value[model.id]?.percent ?: 0, 0, model.sizeBytes, e.message ?: "Download failed")
+                    )
+            }
+        }
+    }
+
+    fun cancelDownload(modelId: String) {
+        downloadJobs[modelId]?.cancel()
+    }
+
+    /** Copies a SAF-picked model into app storage (the native engine can't
+     *  open content:// URIs) and returns the absolute path via [onDone]. */
+    fun importModelFromUri(uri: android.net.Uri, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val path = downloader.importFromUri(uri) { pct -> _importProgress.value = pct }
+            _importProgress.value = null
+            if (path == null) {
+                notify("That file could not be imported as a model.")
+            } else {
+                notify("Model copied into app storage — run Test Model to load it.")
+            }
+            onDone(path)
         }
     }
 
@@ -522,6 +604,33 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun stopSpeaking() {
         tts?.stop()
+    }
+
+    /** Sound/vibration on reply — wired to the Settings toggles. */
+    private fun playReplyFeedback() {
+        val s = settings.value
+        if (s.soundEnabled) {
+            runCatching {
+                val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 70)
+                tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 120)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tg.release() }, 300)
+            }
+        }
+        if (s.vibrationEnabled) {
+            runCatching {
+                val v = container.appContext.getSystemService(android.content.Context.VIBRATOR_SERVICE)
+                    as android.os.Vibrator
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    v.vibrate(
+                        android.os.VibrationEffect.createOneShot(
+                            60, android.os.VibrationEffect.DEFAULT_AMPLITUDE,
+                        )
+                    )
+                } else {
+                    @Suppress("DEPRECATION") v.vibrate(60)
+                }
+            }
+        }
     }
 
     override fun onCleared() {
