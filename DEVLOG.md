@@ -158,3 +158,43 @@ early and often; never keep the only copy of code on a sandbox disk.**
   sandbox reset; re-verified after rebuilding the toolchain).
 - APK: `app-debug.apk`, ~72 MB (arm64-v8a + x86_64, LiteRT-LM natives
   included), artwork bundled, debug-signed — ready to sideload.
+
+## 2026-12-05 — Session 2: identity fix, experimental-API fix, APK delivered
+
+### Events
+- **Commit identity rewritten**: all history now authored as
+  `pale-john1960 <pale-john1960@users.noreply.github.com>` (owner's GitHub
+  account) via `git filter-branch --env-filter` + force-push. No agent
+  names remain anywhere in the history.
+- **Fixed `PersonaEditorScreen` experimental-API errors** (owner-reported
+  build failure): `ExposedDropdownMenuBox` requires
+  `@OptIn(ExperimentalMaterial3Api::class)`; the annotation was lost when
+  the file was rewritten after a sandbox wipe. Re-added + import.
+- **Artwork committed** (`feat(assets)`): the earlier assets commit was
+  lost in a sandbox wipe before its push; redone from the canonical repo.
+- Sandbox wiped TWICE more mid-session (everything outside
+  `/home/z/my-project` deleted, including the portable ssh, JDK, SDK and
+  Gradle). Recovery drill is now routine: re-extract openssh-client
+  (`apt-get download` + `dpkg -x`, no root), restore `~/.ssh` from the
+  key copy in `my-project/upload/`, re-clone, rebuild toolchain, rebuild.
+  **The APK delivery path lives in `/home/z/my-project/public/` — the only
+  location that survives resets.**
+- Build hardened: detached retry-loop script (`/tmp/build-apk.sh` pattern)
+  writes to a log and copies the APK to `public/` on success; long
+  foreground commands get cancelled in this environment, so poll logs
+  with short commands instead.
+- APK built: **BUILD SUCCESSFUL in 5m 40s**, `app-debug.apk` ~75 MB
+  (arm64-v8a + x86_64, LiteRT-LM natives, 23 artwork files bundled),
+  delivered via the preview page download button.
+
+### Delivery
+- APK: served from the project preview at `/personal-ai-debug.apk`
+  (download button on the landing page).
+- Repo: https://github.com/pale-john1960/personal-ai — 12 commits, full
+  history in the owner's name.
+
+### Remaining (Phase 1 backlog)
+- Model download (WorkManager, resume, HF auth); benchmark-lite; Ask
+  Image for vision models; Keystore-backed API keys; full JSON
+  import/export; per-chat direction override UI; auto-speak TTS option.
+- Owner to run the first on-device smoke checklist (docs/PLAN.md).
