@@ -49,12 +49,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.personalai.app.domain.AVATAR_OPTIONS
+import com.personalai.app.domain.BACKGROUND_OPTIONS
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.Persona
 import com.personalai.app.domain.SUGGESTED_TRAITS
 import com.personalai.app.domain.Scenario
 import com.personalai.app.domain.TONES
 import com.personalai.app.ui.AppViewModel
+import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.components.TraitChip
@@ -93,6 +95,7 @@ fun PersonaEditorScreen(
     var systemPrompt by remember { mutableStateOf(existing?.systemPrompt ?: "") }
     var greeting by remember { mutableStateOf(existing?.greeting ?: "") }
     var avatarAsset by remember { mutableStateOf(existing?.avatarAsset) }
+    var backgroundAsset by remember { mutableStateOf(existing?.backgroundAsset) }
     var modelId by remember { mutableStateOf(existing?.modelId) }
     var traitInput by remember { mutableStateOf("") }
     var avatarPicker by remember { mutableStateOf(false) }
@@ -104,7 +107,7 @@ fun PersonaEditorScreen(
             name = it.name; tagline = it.tagline; description = it.description
             traits = it.personalityTraits; tone = it.tone; scenarioId = it.scenarioId
             systemPrompt = it.systemPrompt; greeting = it.greeting ?: ""
-            avatarAsset = it.avatarAsset; modelId = it.modelId
+            avatarAsset = it.avatarAsset; backgroundAsset = it.backgroundAsset; modelId = it.modelId
         }
     }
 
@@ -142,6 +145,7 @@ fun PersonaEditorScreen(
                         scenarioId = scenarioId,
                         modelId = modelId,
                         avatarAsset = avatarAsset,
+                        backgroundAsset = backgroundAsset,
                         greeting = greeting.ifBlank { null },
                         isFavorite = existing?.isFavorite ?: false,
                     )
@@ -377,6 +381,42 @@ fun PersonaEditorScreen(
                 }
             }
 
+            // Chat background picker entry
+            Surface(
+                onClick = { bgPicker = true },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ArtworkImage(
+                        asset = backgroundAsset ?: (LocalThemeSpec.current.backgroundAsset ?: "welcome_sakura_night.webp"),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(width = 72.dp, height = 48.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Chat background", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (backgroundAsset == null) "Follows the active theme"
+                            else backgroundAsset.removeSuffix(".webp").replace('_', ' '),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        Icons.Rounded.PhotoCamera,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
             OutlinedTextField(
                 value = name,
                 onValueChange = { if (it.length <= 40) name = it },
@@ -467,6 +507,57 @@ fun PersonaEditorScreen(
             },
             confirmButton = {
                 TextButton(onClick = { avatarPicker = false }) { Text("Done") }
+            },
+        )
+    }
+
+    // --- Background picker (chat cover) ---
+    var bgPicker by remember { mutableStateOf(false) }
+    if (bgPicker) {
+        AlertDialog(
+            onDismissRequest = { bgPicker = false },
+            title = { Text("Chat background") },
+            text = {
+                Column {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(listOf<String?>(null) + BACKGROUND_OPTIONS) { file ->
+                            Surface(
+                                onClick = {
+                                    backgroundAsset = file
+                                    bgPicker = false
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                border = if (backgroundAsset == file) {
+                                    androidx.compose.foundation.BorderStroke(2.dp, LocalThemeSpec.current.gold)
+                                } else null,
+                            ) {
+                                ArtworkImage(
+                                    asset = file ?: "welcome_sakura_night.webp",
+                                    contentDescription = if (file == null) "Theme default" else null,
+                                    modifier = Modifier
+                                        .size(width = 92.dp, height = 64.dp)
+                                        .clip(RoundedCornerShape(14.dp)),
+                                    fallback = {
+                                        Box(
+                                            Modifier
+                                                .size(width = 92.dp, height = 64.dp)
+                                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "First tile = follow the active theme. Used as the chat screen cover.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { bgPicker = false }) { Text("Done") }
             },
         )
     }

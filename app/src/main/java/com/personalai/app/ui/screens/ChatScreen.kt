@@ -171,56 +171,86 @@ fun ChatScreen(
                 .statusBarsPadding()
                 .imePadding(),
         ) {
-            // --- Header ---
-            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)) {
+            // --- Header: persona cover (reference mockup screen 2) ---
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(148.dp),
+            ) {
+                ArtworkImage(
+                    asset = persona?.backgroundAsset ?: spec.backgroundAsset,
+                    contentDescription = "Cover artwork",
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // Scrim so controls stay readable on any artwork.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f),
+                                0.45f to androidx.compose.ui.graphics.Color.Transparent,
+                                1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+                            )
+                        )
+                )
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .padding(start = 6.dp, top = 4.dp)
+                        .clip(CircleShape)
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = androidx.compose.ui.graphics.Color.White,
+                    )
+                }
                 Row(
                     modifier = Modifier
+                        .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
                     PersonaAvatar(
                         name = persona?.name ?: "AI",
                         avatarAsset = persona?.avatarAsset,
                         colorIndex = (persona?.name ?: "").hashCode(),
-                        size = 40.dp,
-                        borderWidth = 1.5.dp,
+                        size = 54.dp,
+                        borderWidth = 2.dp,
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = persona?.name ?: "Chat",
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            persona?.tagline?.takeIf { it.isNotBlank() }?.let {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        Text(
+                            text = persona?.name ?: "Chat",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = persona?.tagline?.ifBlank { null } ?: "Always here for you",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            color = spec.gold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = onOpenModels)
-                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                                .padding(vertical = 2.dp),
                         ) {
                             if (generating) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(10.dp),
                                     strokeWidth = 1.5.dp,
+                                    color = spec.gold,
                                 )
                                 Spacer(Modifier.width(6.dp))
                             }
@@ -230,16 +260,34 @@ fun ChatScreen(
                                 Icons.Rounded.Edit,
                                 contentDescription = "Manage models",
                                 modifier = Modifier.size(11.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
                             )
                         }
                     }
-                    IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Rounded.Menu, contentDescription = "Menu")
+                    IconButton(
+                        onClick = onOpenDrawer,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Menu,
+                            contentDescription = "Menu",
+                            tint = androidx.compose.ui.graphics.Color.White,
+                        )
                     }
                     if (persona != null) {
-                        IconButton(onClick = { onEditPersona(persona.id) }) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "AI Profile")
+                        IconButton(
+                            onClick = { onEditPersona(persona.id) },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Edit,
+                                contentDescription = "AI Profile",
+                                tint = androidx.compose.ui.graphics.Color.White,
+                            )
                         }
                     }
                 }

@@ -62,6 +62,9 @@ data class Persona(
     /** Bundled artwork file name under `assets/artwork/avatars/`, or null
      *  to fall back to the coloured initial avatar. */
     val avatarAsset: String? = null,
+    /** Chat cover artwork (bundled file under `assets/artwork/`); null =
+     *  use the active theme's background. */
+    val backgroundAsset: String? = null,
     /** Optional custom opening line; null = use the scenario's default. */
     val greeting: String? = null,
     val isFavorite: Boolean = false,
@@ -179,6 +182,16 @@ data class Scenario(
         fun byId(id: String): Scenario = ALL.firstOrNull { it.id == id } ?: ALL.first()
     }
 }
+
+/** Selectable chat-cover backgrounds (bundled artwork). */
+val BACKGROUND_OPTIONS = listOf(
+    "welcome_sakura_night.webp",
+    "theme_persian_night.webp",
+    "theme_midnight_ocean.webp",
+    "theme_sunset_desert.webp",
+    "story_forest_bridge.webp",
+    "theme_persian_garden.webp",
+)
 
 val TONES = listOf(
     "Warm & Friendly", "Calm & Gentle", "Playful & Witty", "Serious & Thoughtful",

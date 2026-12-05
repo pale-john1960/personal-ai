@@ -98,6 +98,7 @@ data class PersonaEntity(
     val scenarioId: String,
     val modelId: Long?,
     val avatarAsset: String?,
+    @ColumnInfo(defaultValue = "NULL") val backgroundAsset: String?,
     val greeting: String?,
     val isFavorite: Boolean,
     val createdAt: Long,
@@ -106,8 +107,8 @@ data class PersonaEntity(
         id = id, name = name, tagline = tagline, description = description,
         personalityTraits = traits.split("•").filter { it.isNotBlank() },
         tone = tone, systemPrompt = systemPrompt, scenarioId = scenarioId,
-        modelId = modelId, avatarAsset = avatarAsset, greeting = greeting,
-        isFavorite = isFavorite, createdAt = createdAt,
+        modelId = modelId, avatarAsset = avatarAsset, backgroundAsset = backgroundAsset,
+        greeting = greeting, isFavorite = isFavorite, createdAt = createdAt,
     )
 
     companion object {
@@ -115,8 +116,8 @@ data class PersonaEntity(
             id = p.id, name = p.name, tagline = p.tagline, description = p.description,
             traits = p.personalityTraits.joinToString("•"),
             tone = p.tone, systemPrompt = p.systemPrompt, scenarioId = p.scenarioId,
-            modelId = p.modelId, avatarAsset = p.avatarAsset, greeting = p.greeting,
-            isFavorite = p.isFavorite, createdAt = p.createdAt,
+            modelId = p.modelId, avatarAsset = p.avatarAsset, backgroundAsset = p.backgroundAsset,
+            greeting = p.greeting, isFavorite = p.isFavorite, createdAt = p.createdAt,
         )
     }
 }
