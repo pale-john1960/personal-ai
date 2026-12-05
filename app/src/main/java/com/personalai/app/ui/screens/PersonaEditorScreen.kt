@@ -1,5 +1,6 @@
 package com.personalai.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,6 +100,7 @@ fun PersonaEditorScreen(
     var modelId by remember { mutableStateOf(existing?.modelId) }
     var traitInput by remember { mutableStateOf("") }
     var avatarPicker by remember { mutableStateOf(false) }
+    var bgPicker by remember { mutableStateOf(false) }
     var deleteConfirm by remember { mutableStateOf(false) }
 
     // Once Room emits the loaded persona (edit mode), hydrate the form.
@@ -403,8 +405,8 @@ fun PersonaEditorScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Chat background", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (backgroundAsset == null) "Follows the active theme"
-                            else backgroundAsset.removeSuffix(".webp").replace('_', ' '),
+                            backgroundAsset?.removeSuffix(".webp")?.replace('_', ' ')
+                                ?: "Follows the active theme",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -512,7 +514,6 @@ fun PersonaEditorScreen(
     }
 
     // --- Background picker (chat cover) ---
-    var bgPicker by remember { mutableStateOf(false) }
     if (bgPicker) {
         AlertDialog(
             onDismissRequest = { bgPicker = false },
