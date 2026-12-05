@@ -76,6 +76,7 @@ fun ChatsScreen(
 ) {
     val chats by vm.chats.collectAsState()
     val personas by vm.personas.collectAsState()
+    val settings by vm.settings.collectAsState()
     val spec = LocalThemeSpec.current
 
     var query by rememberSaveable { mutableStateOf("") }
@@ -229,6 +230,7 @@ fun ChatsScreen(
                         personaName = personasById[chat.personaId]?.name ?: chat.title,
                         avatarAsset = personasById[chat.personaId]?.avatarAsset,
                         lastMessageAt = chat.lastMessageAt,
+                        hidePreview = settings.privacyMode,
                         onClick = { onOpenChat(chat.id) },
                     )
                 }
@@ -243,6 +245,7 @@ private fun ChatRow(
     personaName: String,
     avatarAsset: String?,
     lastMessageAt: Long,
+    hidePreview: Boolean = false,
     onClick: () -> Unit,
 ) {
     val spec = LocalThemeSpec.current
@@ -286,7 +289,8 @@ private fun ChatRow(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = chat.lastMessagePreview.ifBlank { "Tap to continue the conversation" },
+                    text = if (hidePreview) "••••••••••••"
+                    else chat.lastMessagePreview.ifBlank { "Tap to continue the conversation" },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
