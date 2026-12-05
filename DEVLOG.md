@@ -243,3 +243,38 @@ early and often; never keep the only copy of code on a sandbox disk.**
   `/home/z/my-project/toolchain/build-apk.sh` (detached, retries, copies
   APK to `public/`). Kotlin gotcha logged: named args don't work on Java
   constructors (`FileOutputStream(file, append = b)` fails).
+
+## 2026-12-05 — Session 4: v0.2.1 — screenshot-driven fixes
+
+### Owner screenshots (from the v0.1 APK) — root causes and fixes
+- **Settings text stacked on itself**: `GlassCard` passed its content
+  straight into Material3 `Surface`, whose content lays out like a **Box**
+  — every card with multiple children drew them on top of each other.
+  `GlassCard` now wraps children in a `Column`; fixes Settings and every
+  other multi-child card. (Present in v0.2 too — caught here.)
+- **"Pages not full / gaps top and bottom"**: MainActivity's Scaffold
+  insets stacked with each screen's own `statusBarsPadding`. The root
+  Scaffold now uses `contentWindowInsets = 0` and a transparent
+  container — screens own their insets.
+- **Chat backdrop invisible**: alpha 0.16 → 0.5 with a lighter scrim;
+  plus a **global theme-artwork backdrop behind every screen** (mockup
+  behaviour), so themes visibly change the whole app.
+- **Two pen icons**: drawer pen was already a Menu icon in v0.2; chat
+  **avatar and name now open the AI Profile**.
+- **Drawer had no back**: `BackHandler` closes it on system back.
+- **"Pinned pin but nothing pins"**: long-press a chat → Pin/Unpin,
+  Favorite, Delete (confirm dialog). ViewModel `toggleChatPinned/Favorite`.
+- **Typed model path → permission denied**: added
+  `MANAGE_EXTERNAL_STORAGE` + legacy storage permissions and a
+  **"Grant storage access"** button (All-files-access settings intent)
+  for `/storage/...` paths; the validator now distinguishes
+  permission-denied from missing files. Picking via Browse copies into
+  app storage (v0.2) and never needs the permission.
+- The owner's screenshots were from v0.1 — avatars/content:// import were
+  already fixed in v0.2; v0.2.1 adds everything above.
+
+### Ops
+- Sandbox wiped a 5th time (took the repo clone, JDK/SDK/Gradle, build
+  script; the Gradle dependency cache and the delivered APK survived).
+  Recovery ~6 minutes: re-clone, re-extract ssh, re-download toolchain.
+  All work was already pushed — zero code lost.
