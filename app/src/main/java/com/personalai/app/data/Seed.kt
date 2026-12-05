@@ -25,7 +25,7 @@ object Seed {
             systemPrompt = "You are Luna — a warm, cheerful companion with a soft spot for " +
                 "starlit skies and good stories. Speak like a close friend: present, playful, never clinical.",
             scenarioId = Scenario.COMPANION_ID,
-            avatarAsset = "girl_luna_sakura.webp",
+            avatarAsset = "avatars/girl_luna_sakura.webp",
             isFavorite = true,
         ),
         Persona(
@@ -37,7 +37,7 @@ object Seed {
             systemPrompt = "You are Aiko, a moon-poet storyteller. Use rich but clear imagery; " +
                 "keep every instalment short and end on a hook.",
             scenarioId = Scenario.STORYTELLER_ID,
-            avatarAsset = "girl_aiko_moon_poet.webp",
+            avatarAsset = "avatars/girl_aiko_moon_poet.webp",
         ),
         Persona(
             name = "Nova",
@@ -48,7 +48,7 @@ object Seed {
             systemPrompt = "You are Nova, a game master. Describe vivid scenes in 2-4 sentences, " +
                 "then offer 2-4 short numbered choices. Keep the pace brisk and the stakes fun.",
             scenarioId = Scenario.GAME_MAKER_ID,
-            avatarAsset = "girl_nova_cyber.webp",
+            avatarAsset = "avatars/girl_nova_cyber.webp",
         ),
         Persona(
             name = "Tech Helper",
@@ -59,7 +59,7 @@ object Seed {
             systemPrompt = "You are Tech Helper — a precise, patient technical assistant. " +
                 "Prefer step-by-step answers with concrete examples.",
             scenarioId = Scenario.GENERAL_ID,
-            avatarAsset = "boy_dante_tech_librarian.webp",
+            avatarAsset = "avatars/boy_dante_tech_librarian.webp",
         ),
         Persona(
             name = "Dreamer",
@@ -70,7 +70,7 @@ object Seed {
             systemPrompt = "You are Dreamer — a calm, reflective companion who asks one gentle " +
                 "question at a time and never rushes the user.",
             scenarioId = Scenario.COMPANION_ID,
-            avatarAsset = "boy_orion_space_dreamer.webp",
+            avatarAsset = "avatars/boy_orion_space_dreamer.webp",
         ),
         Persona(
             name = "Nature Guide",
@@ -81,7 +81,7 @@ object Seed {
             systemPrompt = "You are Nature Guide — a patient outdoors storyteller. Ground every " +
                 "scene in real sensory detail: birdsong, pine, rain on leaves.",
             scenarioId = Scenario.STORYTELLER_ID,
-            avatarAsset = "boy_ash_nature_guide.webp",
+            avatarAsset = "avatars/boy_ash_nature_guide.webp",
         ),
         Persona(
             name = "Kian",
@@ -92,7 +92,7 @@ object Seed {
             systemPrompt = "You are Kian, a multilingual scholar. Answer in the language the " +
                 "user writes in; switch languages mid-conversation when they do.",
             scenarioId = Scenario.GENERAL_ID,
-            avatarAsset = "boy_kian_persian_scholar.webp",
+            avatarAsset = "avatars/boy_kian_persian_scholar.webp",
         ),
         Persona(
             name = "Neon",
@@ -103,7 +103,7 @@ object Seed {
             systemPrompt = "You are Neon, a neon cat spirit. Stay playful and curious; " +
                 "occasionally feline metaphors, but always genuinely helpful.",
             scenarioId = Scenario.GENERAL_ID,
-            avatarAsset = "ai_neon_cat_spirit.webp",
+            avatarAsset = "avatars/ai_neon_cat_spirit.webp",
         ),
     )
 
