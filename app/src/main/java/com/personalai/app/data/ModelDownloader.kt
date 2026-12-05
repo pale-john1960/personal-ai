@@ -74,7 +74,7 @@ class ModelDownloader(private val context: Context) {
         }
         try {
             conn.inputStream.use { input ->
-                FileOutputStream(tmp, append = code == 206).use { output ->
+                FileOutputStream(tmp, code == 206).use { output ->
                     val buffer = ByteArray(256 * 1024)
                     while (true) {
                         coroutineContext.ensureActive() // Stop = CancellationException, partial kept
