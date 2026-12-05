@@ -43,8 +43,11 @@ fun GlassCard(
         color = MaterialTheme.colorScheme.surface.copy(alpha = alpha),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        content = content,
-    )
+    ) {
+        // Surface content is laid out like a Box — multiple children would
+        // stack on top of each other. Always wrap in a Column.
+        Column { content() }
+    }
 }
 
 /** Small uppercase section label with an optional leading icon. */
@@ -186,12 +189,12 @@ fun FaintArtworkBackground(asset: String?, modifier: Modifier = Modifier) {
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.16f),
+                .alpha(0.5f),
         )
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.35f))
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.15f))
         )
     }
 }

@@ -4,8 +4,10 @@ import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -33,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -53,6 +56,8 @@ import com.personalai.app.ui.screens.ModelsScreen
 import com.personalai.app.ui.screens.PersonaEditorScreen
 import com.personalai.app.ui.screens.SettingsScreen
 import com.personalai.app.ui.screens.WelcomeScreen
+import com.personalai.app.ui.components.ArtworkImage
+import com.personalai.app.ui.theme.LocalThemeSpec
 import com.personalai.app.ui.theme.PersonalAiTheme
 import kotlinx.coroutines.launch
 
@@ -116,7 +121,13 @@ private fun AppRoot(vm: AppViewModel) {
         vm.events.collect { message -> snackbar.showSnackbar(message) }
     }
 
+    // System back closes the drawer when it is open (was missing).
+    BackHandler(enabled = drawerState.isOpen) {
+        scope.launch { drawerState.close() }
+    }
+
     val settings by vm.settings.collectAsState()
+    val spec = LocalThemeSpec.current
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -126,10 +137,21 @@ private fun AppRoot(vm: AppViewModel) {
             }
         },
     ) {
-        androidx.compose.material3.Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) { padding ->
+        // Theme artwork backdrop behind every screen (like the mockup) —
+        // screens own their window insets, so this Scaffold consumes none.
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            ArtworkImage(
+                asset = spec.backgroundAsset,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(0.85f),
+            )
+            androidx.compose.material3.Scaffold(
+                snackbarHost = { SnackbarHost(snackbar) },
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+            ) { padding ->
             NavHost(
                 navController = nav,
                 startDestination = if (settings.welcomeSeen) Routes.CHATS else Routes.WELCOME,
@@ -246,6 +268,7 @@ private fun AppRoot(vm: AppViewModel) {
                 composable(Routes.ABOUT) {
                     AboutScreen(onBack = { nav.popBackStack() })
                 }
+            }
             }
         }
     }

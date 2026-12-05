@@ -220,6 +220,9 @@ fun ChatScreen(
                         colorIndex = (persona?.name ?: "").hashCode(),
                         size = 54.dp,
                         borderWidth = 2.dp,
+                        modifier = Modifier.clickable {
+                            persona?.let { onEditPersona(it.id) }
+                        },
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -230,6 +233,9 @@ fun ChatScreen(
                             color = androidx.compose.ui.graphics.Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                persona?.let { onEditPersona(it.id) }
+                            },
                         )
                         Text(
                             text = persona?.tagline?.ifBlank { null } ?: "Always here for you",

@@ -1,6 +1,8 @@
 package com.personalai.app.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,9 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -98,6 +103,7 @@ fun ChatsScreen(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             Column(Modifier.statusBarsPadding()) {
                 Row(
@@ -232,6 +238,9 @@ fun ChatsScreen(
                         lastMessageAt = chat.lastMessageAt,
                         hidePreview = settings.privacyMode,
                         onClick = { onOpenChat(chat.id) },
+                        onTogglePin = { vm.toggleChatPinned(chat) },
+                        onToggleFavorite = { vm.toggleChatFavorite(chat) },
+                        onDelete = { vm.deleteChat(chat.id) },
                     )
                 }
             }
@@ -239,6 +248,7 @@ fun ChatsScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatRow(
     chat: Chat,
@@ -247,13 +257,21 @@ private fun ChatRow(
     lastMessageAt: Long,
     hidePreview: Boolean = false,
     onClick: () -> Unit,
+    onTogglePin: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val spec = LocalThemeSpec.current
-    androidx.compose.material3.Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-    ) {
+    var menu by remember { mutableStateOf(false) }
+    var deleteConfirm by remember { mutableStateOf(false) }
+    Box {
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -302,6 +320,46 @@ private fun ChatRow(
                 text = formatChatTime(lastMessageAt),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(if (chat.pinned) "Unpin" else "Pin") },
+                onClick = {
+                    menu = false
+                    onTogglePin()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(if (chat.favorite) "Remove from favorites" else "Add to favorites") },
+                onClick = {
+                    menu = false
+                    onToggleFavorite()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Delete chat", color = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    menu = false
+                    deleteConfirm = true
+                },
+            )
+        }
+        if (deleteConfirm) {
+            AlertDialog(
+                onDismissRequest = { deleteConfirm = false },
+                title = { Text("Delete this chat?") },
+                text = { Text("Its messages will be removed. This can't be undone.") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        deleteConfirm = false
+                        onDelete()
+                    }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { deleteConfirm = false }) { Text("Cancel") }
+                },
             )
         }
     }

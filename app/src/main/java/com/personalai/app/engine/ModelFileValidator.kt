@@ -24,7 +24,28 @@ object ModelFileValidator {
             )
         }
         val file = File(trimmed)
-        if (!file.exists() || !file.isFile) return AppResult.Err(AppError.ModelNotFound(trimmed))
+        if (!file.exists() || !file.isFile) {
+            // On API 30+ an unreadable shared-storage file reports as
+            // non-existent too — point at the permission first when the
+            // parent folder exists.
+            if (file.parentFile?.exists() == true) {
+                return AppResult.Err(
+                    AppError.ModelInvalid(
+                        "no read permission for that location. Tap \"Grant storage access\" " +
+                            "and allow All files access, then test again."
+                    )
+                )
+            }
+            return AppResult.Err(AppError.ModelNotFound(trimmed))
+        }
+        if (!file.canRead()) {
+            return AppResult.Err(
+                AppError.ModelInvalid(
+                    "the app can't read that file. Tap \"Grant storage access\" " +
+                        "and allow All files access, then test again."
+                )
+            )
+        }
         val lower = trimmed.lowercase()
         if (SUPPORTED_EXTENSIONS.none { lower.endsWith(it) }) {
             return AppResult.Err(AppError.ModelInvalid("expected a .litertlm or .task file."))

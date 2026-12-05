@@ -571,6 +571,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun toggleChatPinned(chat: Chat) {
+        viewModelScope.launch { repo.updateChat(chat.copy(pinned = !chat.pinned)) }
+    }
+
+    fun toggleChatFavorite(chat: Chat) {
+        viewModelScope.launch { repo.updateChat(chat.copy(favorite = !chat.favorite)) }
+    }
+
     fun deleteChat(chatId: Long) {
         viewModelScope.launch {
             repo.deleteChat(chatId)

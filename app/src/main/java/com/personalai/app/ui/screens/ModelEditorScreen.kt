@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -60,6 +61,7 @@ fun ModelEditorScreen(
 ) {
     val models by vm.models.collectAsState()
     val spec = LocalThemeSpec.current
+    val context = LocalContext.current
     val existing = models.firstOrNull { it.id == modelId }
 
     var name by remember { mutableStateOf(existing?.name ?: "") }
@@ -209,6 +211,30 @@ fun ModelEditorScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (localPath.startsWith("/storage/") || localPath.startsWith("/sdcard/")) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        // API 30+: open the All-files-access page for this app.
+                        val intent = android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            android.net.Uri.parse("package:${context.packageName}"),
+                        )
+                        runCatching { context.startActivity(intent) }
+                            .onFailure {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION
+                                        )
+                                    )
+                                }
+                            }
+                        vm.notify("Enable \"Allow access to manage all files\", then test again.")
+                    }) {
+                        Icon(Icons.Rounded.FolderOpen, null, Modifier.height(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Grant storage access (for /storage/emulated/0 paths)")
+                    }
+                }
             } else {
                 OutlinedTextField(
                     value = baseUrl,
