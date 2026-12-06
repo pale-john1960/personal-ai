@@ -86,6 +86,7 @@ import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.StatusDot
 import com.personalai.app.ui.theme.LocalThemeSpec
 import com.personalai.app.util.formatMessageTime
+import kotlinx.coroutines.launch
 
 /** The chat screen — mirrors the reference mockup: persona header with
  *  engine status, glass bubbles over faint theme artwork, streaming replies,
