@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -148,7 +149,7 @@ private fun AppRoot(vm: AppViewModel) {
                     .alpha(0.85f),
             )
             androidx.compose.material3.Scaffold(
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) },
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             ) { padding ->

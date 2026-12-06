@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,11 +61,14 @@ fun ModelsScreen(
     val models by vm.models.collectAsState()
     val spec = LocalThemeSpec.current
     var loadedName by remember { mutableStateOf(vm.loadedModelName()) }
+    var deleteTarget by remember { mutableStateOf<AiModel?>(null) }
+    var deleteFileToo by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .navigationBarsPadding(),
     ) {
         Row(
             modifier = Modifier
@@ -138,11 +142,44 @@ fun ModelsScreen(
                             loadedName = null
                         },
                         onEdit = { onEditModel(model.id) },
-                        onDelete = { vm.deleteModel(model) },
+                        onDelete = { deleteTarget = model },
                     )
                 }
             }
         }
+    }
+
+    deleteTarget?.let { model ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete ${model.name}?") },
+            text = {
+                Column {
+                    Text("The model config is removed from Model Manager.")
+                    if (model.localPath != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(
+                                checked = deleteFileToo,
+                                onCheckedChange = { deleteFileToo = it },
+                            )
+                            Text("Also delete the model file from storage")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteModel(model, deleteFileToo)
+                    if (loadedName == model.name) loadedName = null
+                    deleteFileToo = false
+                    deleteTarget = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+            },
+        )
     }
 }
 

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -25,6 +27,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Vibration
@@ -73,6 +77,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState()),
     ) {
         Row(
@@ -179,6 +185,12 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Text("Clear", color = MaterialTheme.colorScheme.error)
                 }
             }
+        }
+
+        // --- Diagnostics ---------------------------------------------------------
+        SectionHeader("Diagnostics", icon = Icons.Rounded.Memory)
+        GlassCard(Modifier.padding(horizontal = 16.dp)) {
+            DiagnosticsRow(vm)
         }
 
         // --- About ---------------------------------------------------------------
@@ -355,5 +367,60 @@ private fun SettingDivider() {
     androidx.compose.material3.HorizontalDivider(
         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
         modifier = Modifier.padding(horizontal = 14.dp),
+    )
+}
+
+
+/** App + device memory and storage — no special permissions needed. */
+@Composable
+private fun DiagnosticsRow(vm: AppViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var refresh by remember { mutableStateOf(0) }
+    val info = remember(refresh) { diagnostics(context) }
+    Column(Modifier.padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "App memory: ${info.appMb} MB · Device free: ${info.deviceFreeMb} MB",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { refresh++ }) {
+                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", modifier = Modifier.height(18.dp))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Device total: ${info.deviceTotalMb} MB · Storage free: ${info.storageFreeGb} GB",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "A loaded model needs roughly its file size in free RAM. " +
+                "If replies fail to start, close other apps or use a smaller model.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private data class DiagInfo(
+    val appMb: Long, val deviceTotalMb: Long, val deviceFreeMb: Long, val storageFreeGb: Long,
+)
+
+private fun diagnostics(context: android.content.Context): DiagInfo {
+    val rt = Runtime.getRuntime()
+    val appMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE)
+        as android.app.ActivityManager
+    val memInfo = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+    val stat = android.os.StatFs(context.filesDir.absolutePath)
+    return DiagInfo(
+        appMb = appMb,
+        deviceTotalMb = memInfo.totalMem / (1024 * 1024),
+        deviceFreeMb = memInfo.availMem / (1024 * 1024),
+        storageFreeGb = stat.availableBytes / (1024L * 1024 * 1024),
     )
 }

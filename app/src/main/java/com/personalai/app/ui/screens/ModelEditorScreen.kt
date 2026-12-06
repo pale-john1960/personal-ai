@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -75,6 +77,7 @@ fun ModelEditorScreen(
     var temperature by remember { mutableStateOf((existing?.temperature ?: 0.8).toString()) }
     var topK by remember { mutableStateOf((existing?.topK ?: 40).toString()) }
     var topP by remember { mutableStateOf((existing?.topP ?: 0.95).toString()) }
+    var historyTurns by remember { mutableStateOf((existing?.historyTurns ?: 12).toString()) }
     var caps by remember { mutableStateOf(existing?.capabilities ?: ModelCapabilities()) }
     var testStatus by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
@@ -85,7 +88,8 @@ fun ModelEditorScreen(
             baseUrl = it.baseUrl ?: ""; remoteModelName = it.remoteModelName ?: ""
             apiKey = it.apiKey ?: ""; contextSize = it.contextSize.toString()
             gpuLayers = it.gpuLayers; temperature = it.temperature.toString()
-            topK = it.topK.toString(); topP = it.topP.toString(); caps = it.capabilities
+            topK = it.topK.toString(); topP = it.topP.toString()
+            historyTurns = it.historyTurns.toString(); caps = it.capabilities
         }
     }
 
@@ -102,6 +106,7 @@ fun ModelEditorScreen(
         temperature = temperature.toDoubleOrNull()?.coerceIn(0.0, 2.0) ?: 0.8,
         topK = topK.toIntOrNull()?.coerceIn(1, 100) ?: 40,
         topP = topP.toDoubleOrNull()?.coerceIn(0.0, 1.0) ?: 0.95,
+        historyTurns = historyTurns.toIntOrNull()?.coerceIn(0, 50) ?: 12,
         capabilities = caps,
     )
 
@@ -119,6 +124,8 @@ fun ModelEditorScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState()),
     ) {
         Row(
@@ -279,6 +286,15 @@ fun ModelEditorScreen(
                     value = contextSize,
                     onValueChange = { contextSize = it.filter(Char::isDigit).take(5) },
                     label = { Text("Context Size") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = historyTurns,
+                    onValueChange = { historyTurns = it.filter(Char::isDigit).take(2) },
+                    label = { Text("History turns") },
+                    supportingText = { Text("How much chat to send as context.") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
