@@ -35,6 +35,7 @@ data class ModelEntity(
     val temperature: Double,
     val topK: Int,
     val topP: Double,
+    @ColumnInfo(defaultValue = "12") val historyTurns: Int,
     /** "•"-delimited capability names that are ON. */
     val capabilities: String,
     val createdAt: Long,
@@ -45,6 +46,7 @@ data class ModelEntity(
         localPath = localPath, baseUrl = baseUrl, remoteModelName = remoteModelName,
         apiKey = apiKey, contextSize = contextSize, gpuLayers = gpuLayers,
         temperature = temperature, topK = topK, topP = topP,
+        historyTurns = historyTurns,
         capabilities = capabilities.toCapabilities(),
         createdAt = createdAt,
     )
@@ -55,6 +57,7 @@ data class ModelEntity(
             localPath = m.localPath, baseUrl = m.baseUrl, remoteModelName = m.remoteModelName,
             apiKey = m.apiKey, contextSize = m.contextSize, gpuLayers = m.gpuLayers,
             temperature = m.temperature, topK = m.topK, topP = m.topP,
+            historyTurns = m.historyTurns,
             capabilities = m.capabilities.encode(), createdAt = m.createdAt,
         )
     }

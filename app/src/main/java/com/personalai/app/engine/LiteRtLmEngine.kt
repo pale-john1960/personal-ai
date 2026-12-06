@@ -171,8 +171,12 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
             conversation.sendMessageAsync(request.userText).collect { message ->
                 val text = message.extractText()
                 if (text.isNotBlank()) {
-                    fullText = text
-                    emit(GenerateChunk.Text(text))
+                    // LiteRT-LM may emit cumulative messages OR per-step
+                    // deltas depending on model/version. Handle both: if
+                    // the new text already contains everything we have,
+                    // it is cumulative — replace; otherwise append.
+                    fullText = if (text.startsWith(fullText)) text else fullText + text
+                    emit(GenerateChunk.Text(fullText))
                 }
             }
             if (request.scenarioId == Scenario.GAME_MAKER_ID && fullText.isNotBlank()) {

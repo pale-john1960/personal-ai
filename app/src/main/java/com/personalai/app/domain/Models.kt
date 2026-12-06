@@ -41,6 +41,8 @@ data class AiModel(
     val temperature: Double = 0.8,
     val topK: Int = 40,
     val topP: Double = 0.95,
+    /** How many recent turns (user+assistant pairs) to send as context. */
+    val historyTurns: Int = 12,
     val capabilities: ModelCapabilities = ModelCapabilities(),
     val createdAt: Long = System.currentTimeMillis(),
 )

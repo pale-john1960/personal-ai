@@ -5,9 +5,10 @@ import com.personalai.app.domain.ModelCapabilities
 /**
  * Starter-model catalog for the built-in downloader. All entries are real
  * `.litertlm` files hosted by `litert-community` on Hugging Face — URLs and
- * sizes verified against the HF API. Models are downloaded at runtime under
- * their own licenses (users accept them where they obtain them); nothing is
- * bundled with the APK.
+ * sizes verified against the HF API. Each carries tuned defaults (context,
+ * sampler, history depth, backend) so models work sensibly out of the box;
+ * everything stays editable per model in Model Manager. Models download at
+ * runtime under their own licenses; nothing is bundled with the APK.
  */
 data class CatalogModel(
     val id: String,
@@ -16,7 +17,12 @@ data class CatalogModel(
     val url: String,
     val sizeBytes: Long,
     val blurb: String,
-    val recommendedContext: Int,
+    /** Backend this file is built for — CPU files produce garbage on GPU. */
+    val backend: String,
+    val contextSize: Int,
+    val temperature: Double,
+    val topK: Int,
+    val historyTurns: Int,
     val capabilities: ModelCapabilities,
 )
 
@@ -29,20 +35,56 @@ object ModelCatalog {
             name = "Gemma 3 270M",
             file = "gemma3-270m-it-q8.litertlm",
             url = "$HF/gemma-3-270m-it/resolve/main/gemma3-270m-it-q8.litertlm",
-            sizeBytes = 303_036_416L, // ~289 MB
-            blurb = "Tiny and fast — the easiest way to try real on-device AI. " +
-                "Runs comfortably on any phone.",
-            recommendedContext = 4096,
+            sizeBytes = 303_036_416L,
+            blurb = "Tiny and fast — the easiest first taste of real on-device AI. " +
+                "Fine for short chats; too small for long stories.",
+            backend = "CPU",
+            contextSize = 2048,
+            temperature = 0.7,
+            topK = 40,
+            historyTurns = 6,
             capabilities = ModelCapabilities(text = true),
+        ),
+        CatalogModel(
+            id = "smollm2-360m",
+            name = "SmolLM2 360M",
+            file = "SmolLM2_360M_instruct.litertlm",
+            url = "$HF/SmolLM2-360M-Instruct/resolve/main/SmolLM2_360M_instruct.litertlm",
+            sizeBytes = 373_293_056L,
+            blurb = "Hugging Face's ultra-tiny chat model — snappy on any phone.",
+            backend = "CPU",
+            contextSize = 2048,
+            temperature = 0.7,
+            topK = 40,
+            historyTurns = 6,
+            capabilities = ModelCapabilities(text = true),
+        ),
+        CatalogModel(
+            id = "functiongemma-270m",
+            name = "FunctionGemma 270M (tools)",
+            file = "mobile_actions_q8_ekv1024.litertlm",
+            url = "$HF/functiongemma-270m-ft-mobile-actions/resolve/main/mobile_actions_q8_ekv1024.litertlm",
+            sizeBytes = 288_358_400L,
+            blurb = "Google's tiny tool-calling model — trained for on-device actions.",
+            backend = "CPU",
+            contextSize = 1024,
+            temperature = 0.3,
+            topK = 20,
+            historyTurns = 4,
+            capabilities = ModelCapabilities(text = true, tools = true),
         ),
         CatalogModel(
             id = "llama32-1b",
             name = "Llama 3.2 1B",
             file = "llama3_2_1b_mixed_int4_gpu.litertlm",
             url = "$HF/Llama-3.2-1B/resolve/main/llama3_2_1b_mixed_int4_gpu.litertlm",
-            sizeBytes = 963_541_856L, // ~919 MB
-            blurb = "A clear step up in quality. Best on a mid-range or newer phone.",
-            recommendedContext = 4096,
+            sizeBytes = 963_541_856L,
+            blurb = "Meta's fast lightweight chat model — a clear step up in quality.",
+            backend = "GPU",
+            contextSize = 4096,
+            temperature = 0.8,
+            topK = 40,
+            historyTurns = 10,
             capabilities = ModelCapabilities(text = true),
         ),
         CatalogModel(
@@ -50,23 +92,91 @@ object ModelCatalog {
             name = "Qwen 2.5 1.5B",
             file = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
             url = "$HF/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
-            sizeBytes = 1_596_001_664L, // ~1.5 GB
-            blurb = "Strong general chat with a 4K context window.",
-            recommendedContext = 4096,
+            sizeBytes = 1_596_001_664L,
+            blurb = "Balanced coding, math and multilingual chat (incl. Persian).",
+            backend = "GPU",
+            contextSize = 4096,
+            temperature = 0.7,
+            topK = 40,
+            historyTurns = 10,
+            capabilities = ModelCapabilities(text = true),
+        ),
+        CatalogModel(
+            id = "deepseek-r1-15b",
+            name = "DeepSeek R1 1.5B (reasoning)",
+            file = "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm",
+            url = "$HF/DeepSeek-R1-Distill-Qwen-1.5B/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm",
+            sizeBytes = 1_833_781_248L,
+            blurb = "Step-by-step reasoning distillation — thinks out loud, great for logic.",
+            backend = "GPU",
+            contextSize = 4096,
+            temperature = 0.6,
+            topK = 40,
+            historyTurns = 8,
+            capabilities = ModelCapabilities(text = true),
+        ),
+        CatalogModel(
+            id = "llama32-3b",
+            name = "Llama 3.2 3B ⭐ stories",
+            file = "llama3_2_3b_mixed_int4_gpu.litertlm",
+            url = "$HF/Llama-3.2-3B/resolve/main/llama3_2_3b_mixed_int4_gpu.litertlm",
+            sizeBytes = 2_206_179_328L,
+            blurb = "Best non-Google storyteller — punchy prose and fast pacing for " +
+                "adventure games. Needs a mid-range+ phone.",
+            backend = "GPU",
+            contextSize = 4096,
+            temperature = 0.9,
+            topK = 40,
+            historyTurns = 12,
             capabilities = ModelCapabilities(text = true),
         ),
         CatalogModel(
             id = "gemma4-e2b",
-            name = "Gemma 4 E2B",
+            name = "Gemma 4 E2B ⭐ all-rounder",
             file = "gemma-4-E2B-it.litertlm",
             url = "$HF/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
-            sizeBytes = 2_587_841_536L, // ~2.5 GB
-            blurb = "Google's recommended starter — multimodal and tool-capable. " +
-                "Needs a strong phone (6 GB+ RAM).",
-            recommendedContext = 8192,
+            sizeBytes = 2_587_841_536L,
+            blurb = "Google's recommended mobile model — sees images, hears audio, " +
+                "calls tools. Needs a strong phone (6 GB+ RAM).",
+            backend = "GPU",
+            contextSize = 8192,
+            temperature = 0.8,
+            topK = 40,
+            historyTurns = 12,
             capabilities = ModelCapabilities(
                 text = true, visionInput = true, speechInput = true, tools = true,
             ),
+        ),
+        CatalogModel(
+            id = "gemma4-e4b",
+            name = "Gemma 4 E4B ⭐ storyteller",
+            file = "gemma-4-E4B-it.litertlm",
+            url = "$HF/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm",
+            sizeBytes = 3_660_110_848L,
+            blurb = "The best overall storyteller — keeps inventory, NPC names and " +
+                "plot twists across long turns. Flagship phones / tablets.",
+            backend = "GPU",
+            contextSize = 8192,
+            temperature = 0.85,
+            topK = 40,
+            historyTurns = 14,
+            capabilities = ModelCapabilities(
+                text = true, visionInput = true, speechInput = true, tools = true,
+            ),
+        ),
+        CatalogModel(
+            id = "phi4-mini",
+            name = "Phi-4 mini",
+            file = "Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm",
+            url = "$HF/Phi-4-mini-instruct/resolve/main/Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm",
+            sizeBytes = 3_909_199_872L,
+            blurb = "Microsoft's compact reasoner — strong at logic and structured answers.",
+            backend = "GPU",
+            contextSize = 4096,
+            temperature = 0.6,
+            topK = 40,
+            historyTurns = 10,
+            capabilities = ModelCapabilities(text = true),
         ),
     )
 

@@ -311,7 +311,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     persona = persona,
                     memories = memoryTexts,
                 )
-                val history = repo.historyTurns(chatId)
+                val history = repo.historyTurns(chatId).takeLast(
+                    (model?.historyTurns ?: 12) * 2
+                )
                 var finalText = ""
                 var finalImage: String? = null
                 var finalChoices: List<String> = emptyList()
@@ -426,7 +428,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             name = model.name,
                             source = ModelSource.LOCAL,
                             localPath = dest.absolutePath,
-                            contextSize = model.recommendedContext,
+                            contextSize = model.contextSize,
+                            temperature = model.temperature,
+                            topK = model.topK,
+                            historyTurns = model.historyTurns,
+                            gpuLayers = model.backend, // CPU files garbage on GPU
                             capabilities = model.capabilities,
                         )
                     )
@@ -495,10 +501,19 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun deleteModel(model: AiModel) {
+    fun deleteModel(model: AiModel, deleteFile: Boolean = false) {
         viewModelScope.launch {
             when (val result = repo.deleteModel(model)) {
-                is AppResult.Ok -> notify("${model.name} removed.")
+                is AppResult.Ok -> {
+                    if (deleteFile) {
+                        model.localPath?.let { path ->
+                            runCatching { java.io.File(path).delete() }
+                        }
+                        notify("${model.name} removed and its file deleted.")
+                    } else {
+                        notify("${model.name} removed (model file kept on disk).")
+                    }
+                }
                 is AppResult.Err -> notify(result.error.userMessage)
             }
         }
@@ -585,6 +600,29 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             if (activeChatId == chatId) {
                 activeChatId = null
                 _messages.value = emptyList()
+            }
+        }
+    }
+
+    /** Builds a readable transcript of a chat (for export/copy). */
+    suspend fun exportTranscript(chatId: Long): String? {
+        val chat = repo.chat(chatId) ?: return null
+        val persona = repo.persona(chat.personaId)
+        val msgs = repo.messagesFor(chatId)
+        return buildString {
+            appendLine("Personal AI — ${persona?.name ?: chat.title}")
+            appendLine("Exported ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())}")
+            appendLine("=".repeat(40))
+            msgs.forEach { m ->
+                val who = when (m.role) {
+                    MessageRole.USER -> "You"
+                    MessageRole.ASSISTANT -> persona?.name ?: "AI"
+                    else -> "Notice"
+                }
+                appendLine()
+                appendLine("[$who] ${com.personalai.app.util.formatMessageTime(m.createdAt)}")
+                appendLine(m.text)
+                if (m.choices.isNotEmpty()) appendLine("> " + m.choices.joinToString(" | "))
             }
         }
     }
