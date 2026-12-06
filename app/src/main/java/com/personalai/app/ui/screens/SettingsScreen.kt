@@ -205,7 +205,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Personal AI · Version 0.2.0\nLocal-first. Models are user-supplied under their own licenses.",
+                    "Personal AI · Version 0.3.0\nLocal-first. Models are user-supplied under their own licenses.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

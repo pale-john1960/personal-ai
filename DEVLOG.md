@@ -278,3 +278,52 @@ early and often; never keep the only copy of code on a sandbox disk.**
   script; the Gradle dependency cache and the delivered APK survived).
   Recovery ~6 minutes: re-clone, re-extract ssh, re-download toolchain.
   All work was already pushed — zero code lost.
+
+## 2026-12-06 — Session 5: v0.3.0 — real-model polish round
+
+### Owner feedback (real model ran on CPU!) — all addressed
+- **GPU reply was `<unused10>` garbage**: the Gemma 3 270M q8 file is a
+  CPU build. Catalog models now carry the backend their file targets;
+  downloads auto-register with it ("CPU" for gemma3-270m, SmolLM2,
+  FunctionGemma; "GPU" for the rest). Editable per model as before.
+- **Only the last fragment of a reply persisted**: LiteRT-LM 0.18.1 emits
+  per-step DELTAS on-device (not cumulative as documented). The engine now
+  detects either form (`text.startsWith(fullText)` → replace else append)
+  — full replies stream and persist correctly.
+- **Text hard to read over backgrounds**: bubbles are 0.95-opacity glass
+  with a hairline outline; the chat backdrop stays visible around cards.
+- **Content hidden behind the Android nav bar** (Model Manager messages,
+  scroll ends): every scrollable screen + the snackbar host now pad above
+  the navigation bar; editors also pad for the keyboard.
+- **No loading feedback**: a "Loading model — first reply can take a
+  while…" progress strip shows whenever generation starts before the first
+  token arrives.
+- **History control**: new per-model "History turns" (how many user+AI
+  turns are sent as context, 0–50, schema v3); honored in generate.
+- **10-model catalog with configs** (all verified against the HF API):
+  Gemma 3 270M (CPU, ctx 2048, t 0.7), SmolLM2 360M (CPU), FunctionGemma
+  270M tools (CPU, t 0.3), Llama 3.2 1B/3B ⭐stories (GPU, t 0.9), Qwen
+  2.5 1.5B, DeepSeek R1 1.5B (reasoning, t 0.6), Gemma 4 E2B/E4B
+  ⭐all-rounder/storyteller (vision+audio+tools, ctx 8192), Phi-4 mini.
+  Each with size, backend, context, temp/topK, history depth,
+  capabilities — shown on the download screen, editable after.
+- **Rich replies**: dependency-free renderer — fenced code blocks with a
+  copy button, pipe tables (monospace card), bullet/numbered lists,
+  headings, **bold**, `inline code`, full text selection for copying.
+- **Chat export**: header share button → transcript preview → copy.
+- **Memory visibility**: Settings → Diagnostics (app memory, device
+  free/total RAM, storage free — no permissions) + model-size guidance.
+- **Delete model + file**: delete dialog offers "Also delete the model
+  file from storage".
+- **Chat history is in the DB** (Room) — the fragment bug above only made
+  it look otherwise.
+
+### Not done
+- Composer (+/voice) menu redesign — deferred (owner: not crucial).
+- Ask Image / audio input wiring for the Gemma 4 multimodal files — next.
+
+### Ops
+- Sandbox wiped a 6th time mid-batch; recover.sh restored repo + ssh +
+  toolchain in ~2 min. Compile-error loop burn reminder: Kotlin named args
+  don't work on Java constructors; always check imports first
+  (`remember` cost 3 build cycles this session).
