@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
@@ -58,11 +60,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +81,7 @@ import com.personalai.app.domain.TextDirectionDetector
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.FaintArtworkBackground
+import com.personalai.app.ui.components.RichMessageText
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.StatusDot
 import com.personalai.app.ui.theme.LocalThemeSpec
@@ -117,6 +122,9 @@ fun ChatScreen(
 
     var input by remember { mutableStateOf("") }
     var attachMenu by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var exportDialog by remember { mutableStateOf<String?>(null) }
     var imageDialog by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
@@ -271,6 +279,19 @@ fun ChatScreen(
                         }
                     }
                     IconButton(
+                        onClick = { scope.launch { exportDialog = vm.exportTranscript(chatId) } },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                    ) {
+                        Icon(
+                            Icons.Rounded.IosShare,
+                            contentDescription = "Export chat",
+                            tint = androidx.compose.ui.graphics.Color.White,
+                        )
+                    }
+
+                    IconButton(
                         onClick = onOpenDrawer,
                         modifier = Modifier
                             .clip(CircleShape)
@@ -295,6 +316,29 @@ fun ChatScreen(
                                 tint = androidx.compose.ui.graphics.Color.White,
                             )
                         }
+                    }
+                }
+            }
+
+            // Model loading / first-token wait indicator
+            if (generating && streamingText.isNullOrBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Text(
+                            text = if (engineStatus.startsWith("On-device")) "Loading model — first reply can take a while…"
+                            else "Thinking…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.material3.LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            color = spec.gold,
+                        )
                     }
                 }
             }
@@ -479,6 +523,37 @@ fun ChatScreen(
             }
         }
 
+        // --- Export chat dialog ---
+        exportDialog?.let { transcript ->
+            AlertDialog(
+                onDismissRequest = { exportDialog = null },
+                title = { Text("Export chat") },
+                text = {
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier.heightIn(max = 320.dp),
+                    ) {
+                        item {
+                            Text(
+                                transcript,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(transcript))
+                        exportDialog = null
+                        vm.notify("Chat transcript copied to clipboard.")
+                    }) { Text("Copy transcript") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { exportDialog = null }) { Text("Close") }
+                },
+            )
+        }
+
         // --- Image generation dialog ---
         if (imageDialog) {
             var prompt by remember { mutableStateOf("") }
@@ -565,8 +640,11 @@ private fun MessageBubble(
                             bottomStart = if (isUser) 16.dp else 4.dp,
                             bottomEnd = if (isUser) 4.dp else 16.dp,
                         ),
-                        color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.96f)
+                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                        ),
                     ) {
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                             message.imageAsset?.let { asset ->
@@ -580,13 +658,11 @@ private fun MessageBubble(
                                 )
                                 Spacer(Modifier.height(8.dp))
                             }
-                            Text(
+                            RichMessageText(
                                 text = message.text,
-                                style = MaterialTheme.typography.bodyMedium,
                                 color = if (isUser) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurface,
-                                textAlign = if (isRtl) TextAlign.Right else TextAlign.Start,
-                                modifier = Modifier.widthIn(max = 260.dp),
+                                modifier = Modifier.widthIn(max = 280.dp),
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -653,7 +729,10 @@ private fun StreamingBubble(text: String, image: String?, persona: Persona?, vis
         Spacer(Modifier.width(8.dp))
         Surface(
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+            ),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 image?.let {
