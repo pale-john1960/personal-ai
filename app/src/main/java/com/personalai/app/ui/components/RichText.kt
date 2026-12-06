@@ -75,7 +75,7 @@ private fun parseSegments(text: String): List<Segment> {
         i = match.range.last + 1
     }
     if (i < text.length) out += tableAware(text.substring(i))
-    return out.flatten()
+    return out
 }
 
 /** Splits prose from pipe-table line runs inside a non-fenced region. */
