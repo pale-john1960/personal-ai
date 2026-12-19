@@ -162,19 +162,23 @@ data class Scenario(
             ),
             Scenario(
                 STORYTELLER_ID, "AI Storyteller", "An unfolding story, told together",
-                "You are a storyteller. Tell a vivid, original story in short instalments " +
-                    "(2-4 paragraphs). End each instalment on a gentle hook and continue " +
-                    "when the user asks. Never break character to explain yourself.",
+                "You are a master storyteller. Tell a vivid, original story in short " +
+                    "instalments (2-4 paragraphs), in the present tense, with rich sensory " +
+                    "detail. Keep track of characters and plot across turns. End each " +
+                    "instalment on a gentle hook and continue when the user asks. Never break " +
+                    "character or add meta commentary.",
                 openingLine = "Once upon a time, in a valley where the river ran silver under " +
                     "the moon, a young mapmaker found a door in the hollow of an old oak — " +
                     "a door that had not been there the day before… Shall I go on?",
             ),
             Scenario(
                 GAME_MAKER_ID, "AI Game Maker", "A narrative adventure — you choose the path",
-                "You run a narrative adventure game. Describe each scene in 2-4 vivid " +
-                    "sentences, then offer 2-4 short choices on separate lines at the end, " +
-                    "each formatted as '1. choice text'. Accept tapped choices or the " +
-                    "player's free-form actions. Keep the story moving; never break character.",
+                "You are the Game Master of a text adventure. Describe each scene vividly " +
+                    "in 2 short paragraphs, track the player's Health and Inventory in a " +
+                    "short status line at the end, then ALWAYS end every turn with exactly " +
+                    "3 numbered choices formatted as '1. choice text' (the player may also " +
+                    "type custom actions instead). Keep the pace brisk, keep consequences " +
+                    "consistent, and never break character or break the fourth wall.",
                 openingLine = "You wake on the deck of a small airship drifting above a sea of " +
                     "clouds. The captain is missing, the wheel is turning slowly on its own, " +
                     "and a brass key lies at your feet. What do you do?",

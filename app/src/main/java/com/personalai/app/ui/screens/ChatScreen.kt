@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
@@ -137,6 +138,10 @@ fun ChatScreen(
 
     // Dictation: runtime RECORD_AUDIO permission, then platform
     // SpeechRecognizer → plain text message (app code).
+    var speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
+    }
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -148,8 +153,24 @@ fun ChatScreen(
     val micPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) launchRecognizer()
-        else vm.notify("Microphone permission is needed for dictation — grant it in app settings.")
+        if (granted) {
+            runCatching { speechLauncher.launch(speechIntent) }
+                .onFailure { vm.notify("Dictation isn't available on this device.") }
+        } else {
+            vm.notify("Microphone permission is needed for dictation — grant it in app settings.")
+        }
+    }
+
+    fun startDictation() {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            runCatching { speechLauncher.launch(speechIntent) }
+                .onFailure { vm.notify("Dictation isn't available on this device.") }
+        } else {
+            micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     var pendingFile by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -194,21 +215,6 @@ fun ChatScreen(
         }
     }
 
-    fun launchRecognizer() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
-        }
-        runCatching { speechLauncher.launch(intent) }
-            .onFailure { vm.notify("Dictation isn't available on this device.") }
-    }
-
-    fun startDictation() {
-        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-            context, android.Manifest.permission.RECORD_AUDIO
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (granted) launchRecognizer() else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
-    }
 
     Box(Modifier.fillMaxSize()) {
         FaintArtworkBackground(asset = spec.backgroundAsset)
