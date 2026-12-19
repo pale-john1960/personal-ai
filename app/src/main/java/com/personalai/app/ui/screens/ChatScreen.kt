@@ -126,6 +126,7 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var exportDialog by remember { mutableStateOf<String?>(null) }
+    var pendingImage by remember { mutableStateOf<String?>(null) }
     var imageDialog by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
@@ -134,7 +135,8 @@ fun ChatScreen(
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
 
-    // Dictation: platform SpeechRecognizer → plain text message (app code).
+    // Dictation: runtime RECORD_AUDIO permission, then platform
+    // SpeechRecognizer → plain text message (app code).
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -143,8 +145,38 @@ fun ChatScreen(
             ?.firstOrNull()
         if (!spoken.isNullOrBlank()) input = spoken
     }
+    val micPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) launchRecognizer()
+        else vm.notify("Microphone permission is needed for dictation — grant it in app settings.")
+    }
 
-    // Text file attach (SAF): content is read and appended to the message.
+    var pendingFile by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    // Ask Image: picked image is copied to cache (a real path the engine
+    // can open) and sent with the next message to vision models.
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val copied = runCatching {
+                val dest = java.io.File(context.cacheDir, "ask_image_${System.currentTimeMillis()}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    java.io.FileOutputStream(dest).use { output -> input.copyTo(output) }
+                }
+                dest.absolutePath
+            }.getOrNull()
+            if (copied != null) {
+                pendingImage = copied
+                vm.notify("Image attached — type your question and send.")
+            } else {
+                vm.notify("That image couldn't be read.")
+            }
+        }
+    }
+
+    // Text file attach (SAF): shown as a chip; sent along with your message.
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -157,18 +189,25 @@ fun ChatScreen(
                 vm.notify("That file couldn't be read as text.")
             } else {
                 val name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
-                input = if (input.isBlank()) "\"$name\"\n\n$text" else "$input\n\n\"$name\"\n\n$text"
+                pendingFile = name to text
             }
         }
     }
 
-    fun startDictation() {
+    fun launchRecognizer() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
         }
         runCatching { speechLauncher.launch(intent) }
             .onFailure { vm.notify("Dictation isn't available on this device.") }
+    }
+
+    fun startDictation() {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) launchRecognizer() else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -412,6 +451,23 @@ fun ChatScreen(
                 }
             }
 
+            // --- Pending attachment chips ---
+            if (pendingFile != null || pendingImage != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    pendingFile?.let { (name, _) ->
+                        AttachmentChip(label = "📄 $name") { pendingFile = null }
+                    }
+                    pendingImage?.let {
+                        AttachmentChip(label = "🖼 Image attached") { pendingImage = null }
+                    }
+                }
+            }
+
             // --- Composer ---
             Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
                 Row(
@@ -451,13 +507,14 @@ fun ChatScreen(
                                 leadingIcon = { Icon(Icons.Rounded.CameraAlt, null) },
                                 onClick = {
                                     attachMenu = false
-                                    vm.notify(
-                                        if (capabilities.visionInput) {
-                                            "Ask Image needs a vision model — configure one in Model Manager first."
-                                        } else {
-                                            "The linked model can't see images yet — Ask Image unlocks with a vision model."
-                                        }
-                                    )
+                                    if (capabilities.visionInput) {
+                                        imagePicker.launch("image/*")
+                                    } else {
+                                        vm.notify(
+                                            "This model can't see images yet — download a vision model " +
+                                                "(Gemma 4 E2B/E4B) from Get a Model and link it."
+                                        )
+                                    }
                                 },
                             )
                             DropdownMenuItem(
@@ -508,10 +565,24 @@ fun ChatScreen(
                     } else {
                         IconButton(
                             onClick = {
-                                vm.sendMessage(chatId, input)
+                                val composed = buildString {
+                                    pendingFile?.let { (name, content) ->
+                                        append("📎 $name\n\n")
+                                        append(content.take(4000))
+                                        append("\n\n")
+                                    }
+                                    append(input)
+                                }
+                                vm.sendMessage(
+                                    chatId,
+                                    composed,
+                                    listOfNotNull(pendingImage),
+                                )
                                 input = ""
+                                pendingFile = null
+                                pendingImage = null
                             },
-                            enabled = input.isNotBlank(),
+                            enabled = input.isNotBlank() || pendingImage != null,
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.Send,
@@ -818,6 +889,30 @@ private fun ErrorBubble(text: String, isRtl: Boolean, onRetry: () -> Unit) {
                     Text("Retry")
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun AttachmentChip(label: String, onRemove: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall)
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = "Remove attachment",
+                modifier = Modifier
+                    .size(16.dp)
+                    .clickable(onClick = onRemove),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
     }
 }

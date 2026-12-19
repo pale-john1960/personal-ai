@@ -218,6 +218,26 @@ fun PersonaEditorScreen(
                 .padding(top = 2.dp, bottom = 12.dp),
         )
 
+        // --- Identity (first, as it should be) ---
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { if (it.length <= 40) name = it },
+                label = { Text("Name") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = tagline,
+                onValueChange = { if (it.length <= 60) tagline = it },
+                label = { Text("Tagline (shown in the chat header)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         // --- Personality ---
         SectionHeader("Personality")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -423,22 +443,6 @@ fun PersonaEditorScreen(
                 }
             }
 
-            OutlinedTextField(
-                value = name,
-                onValueChange = { if (it.length <= 40) name = it },
-                label = { Text("Name") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = tagline,
-                onValueChange = { if (it.length <= 60) tagline = it },
-                label = { Text("Tagline (shown in the chat header)") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
             OutlinedTextField(
                 value = systemPrompt,
                 onValueChange = { systemPrompt = it },
