@@ -327,3 +327,40 @@ early and often; never keep the only copy of code on a sandbox disk.**
   toolchain in ~2 min. Compile-error loop burn reminder: Kotlin named args
   don't work on Java constructors; always check imports first
   (`remember` cost 3 build cycles this session).
+
+## 2026-12-06 — Session 6: v0.3.1 — second real-device feedback round
+
+### Owner feedback — all addressed
+- **Theme text unreadable over artwork**: global adaptive scrim
+  (0.86/0.66/0.86 of the theme background) under all content — art shows
+  through, text readable in every theme; GlassCard opacity → 0.9.
+- **Long chats fail ("conversation role must alternate") and sometimes
+  die silently**: LiteRT history now (a) MERGES consecutive same-role turns
+  (the template error came from e.g. a user message after an erased error)
+  and (b) is trimmed to a char budget (~3 chars/token × context × ¾) so
+  long chats stop overflowing the window.
+- **Status under the model name never changed / wrong colors**: header
+  status is now LIVE — recomputed from the persona's linked model;
+  green = engine ready, RED = local model not loaded or API config missing.
+- **Mic "not implemented"**: the missing runtime RECORD_AUDIO permission
+  request — now asks properly, then launches the recognizer.
+- **Ask Image "not implemented"**: real multimodal path — picker → copy to
+  cache → `Contents.of(Content.ImageFile, Content.Text)` through LiteRT
+  vision models (Gemma 4 E2B/E4B). Demo engine explains honestly.
+- **File attach dumped into composer**: now an attachment chip + the
+  content is sent with the message (📄 header), removable before send.
+- **AI creation order**: Name and Tagline are the FIRST fields.
+- **Scenario not working on create/edit**: openings now play whenever a
+  chat has no messages (previously only for explicit "new chat"); Game
+  Maker framing upgraded to the owner's Game-Master template (vivid scene,
+  Health/Inventory status line, exactly 3 numbered choices + free-form
+  actions); Storyteller framing strengthened (present tense, continuity,
+  no meta commentary).
+
+### Ops
+- Sandbox wiped a 7th time INCLUDING toolchain and recover.sh; recover.sh
+  recreated (idempotent bootstrap in DEVLOG resume instructions). Wipe also
+  corrupted Gradle transforms cache — fix: stop daemons, delete
+  `caches/8.14.3` + `journal-1`, rebuild transforms from modules cache.
+- Kotlin gotcha: local functions must be declared BEFORE lambdas that
+  reference them (cost one build cycle).
