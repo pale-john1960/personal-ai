@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -147,6 +148,21 @@ private fun AppRoot(vm: AppViewModel) {
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(0.85f),
+            )
+            // Adaptive scrim: artwork stays visible but every theme's text
+            // (light or dark scheme) stays readable on top of it.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.66f),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
+                            )
+                        )
+                    ),
             )
             androidx.compose.material3.Scaffold(
                 snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) },

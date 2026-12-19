@@ -212,7 +212,29 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
                 all
             }
         }
-        return history.filter { it.text.isNotBlank() }.map { turn ->
+        val kept0 = history.filter { it.text.isNotBlank() }
+
+        // Char budget from context size (keep headroom for the reply).
+        val budget = ((request.model?.contextSize ?: 4096).coerceAtMost(32_768)) * 3L * 3 / 4
+        var kept = kept0
+        while (kept.size > 2 && kept.sumOf { it.text.length } > budget) {
+            kept = kept.drop(1)
+        }
+
+        // Chat templates REQUIRE strict user/assistant alternation ("failed
+        // to apply the template: conversation role must alternate") — merge
+        // consecutive same-role turns (e.g. a user message right after an
+        // erased error).
+        val merged = mutableListOf<Turn>()
+        for (turn in kept) {
+            val last = merged.lastOrNull()
+            if (last != null && last.isUser == turn.isUser) {
+                merged[merged.size - 1] = last.copy(text = last.text + "\n\n" + turn.text)
+            } else {
+                merged += turn
+            }
+        }
+        return merged.map { turn ->
             if (turn.isUser) Message.user(turn.text) else Message.model(turn.text)
         }
     }

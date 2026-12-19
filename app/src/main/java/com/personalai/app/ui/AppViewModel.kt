@@ -165,7 +165,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun openChatForPersona(persona: Persona, onReady: (Long) -> Unit) {
         viewModelScope.launch {
             val chatId = repo.openChatFor(persona)
-            maybeAddOpening(persona, chatId, isNew = false)
+            maybeAddOpening(persona, chatId, isNew = true)
             onReady(chatId)
         }
     }
@@ -563,6 +563,23 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun loadedModelName(): String? = router.loadedModelName()
+
+    /** Live engine label for a persona's linked model (recomposes with state). */
+    fun engineLabelFor(persona: Persona?): String {
+        val model = models.value.firstOrNull { it.id == persona?.modelId }
+        return router.labelFor(model)
+    }
+
+    /** True when the linked engine can answer right now: demo always can;
+     *  local models must be loaded; API models need base URL + name. */
+    fun isEngineReady(persona: Persona?): Boolean {
+        val model = models.value.firstOrNull { it.id == persona?.modelId } ?: return true
+        return when (model.source) {
+            ModelSource.LOCAL -> model.localPath.isNullOrBlank() ||
+                router.loadedModelName() == model.name
+            else -> !model.baseUrl.isNullOrBlank() && !model.remoteModelName.isNullOrBlank()
+        }
+    }
 
     fun activeBackend(): String? = router.activeBackend()
 

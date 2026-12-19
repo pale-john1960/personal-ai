@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Int = 20,
-    alpha: Float = 0.82f,
+    alpha: Float = 0.9f,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -134,7 +134,7 @@ fun StatusDot(text: String, active: Boolean = true) {
             modifier = Modifier
                 .size(7.dp)
                 .clip(CircleShape)
-                .background(if (active) Color(0xFF66BB6A) else MaterialTheme.colorScheme.outline)
+                .background(if (active) Color(0xFF66BB6A) else Color(0xFFEF5350))
         )
         Text(
             text = text,

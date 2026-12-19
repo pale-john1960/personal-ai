@@ -269,7 +269,8 @@ fun ChatScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                             }
-                            StatusDot(text = engineStatus, active = !generating)
+                            val liveLabel = if (generating) engineStatus else vm.engineLabelFor(persona)
+                            StatusDot(text = liveLabel, active = vm.isEngineReady(persona))
                             Spacer(Modifier.width(4.dp))
                             Icon(
                                 Icons.Rounded.Edit,
