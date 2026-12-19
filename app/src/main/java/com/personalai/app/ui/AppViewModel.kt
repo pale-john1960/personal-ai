@@ -212,13 +212,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun sendMessage(chatId: Long, text: String) {
+    fun sendMessage(chatId: Long, text: String, imagePaths: List<String> = emptyList()) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || _generating.value) return
         viewModelScope.launch {
             val persona = currentPersona(chatId) ?: return@launch
             repo.addMessage(Message(chatId = chatId, role = MessageRole.USER, text = trimmed))
-            generateReply(chatId, persona, trimmed)
+            generateReply(chatId, persona, trimmed, imagePaths = imagePaths)
         }
     }
 
@@ -287,6 +287,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         persona: Persona,
         userText: String,
         isRetry: Boolean = false,
+        imagePaths: List<String> = emptyList(),
     ) {
         generationJob?.cancel()
         _generating.value = true
@@ -324,6 +325,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         history = history,
                         userText = userText,
                         scenarioId = persona.scenarioId,
+                        imagePaths = imagePaths,
                     )
                 ).collect { chunk ->
                     when (chunk) {

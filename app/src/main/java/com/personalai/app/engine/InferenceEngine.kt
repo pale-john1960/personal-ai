@@ -14,6 +14,8 @@ data class GenerateRequest(
     val history: List<Turn>,
     val userText: String,
     val scenarioId: String,
+    /** Absolute paths of images attached to this turn (vision models). */
+    val imagePaths: List<String> = emptyList(),
 )
 
 /** One streamed piece of a reply.

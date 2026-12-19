@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Role
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
@@ -168,7 +169,16 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
                 )
             }
             var fullText = ""
-            conversation.sendMessageAsync(request.userText).collect { message ->
+            // Multimodal: vision models receive image parts + the text.
+            val contents = if (request.imagePaths.isNotEmpty()) {
+                val parts = mutableListOf<Content>()
+                request.imagePaths.forEach { parts += Content.ImageFile(it) }
+                parts += Content.Text(request.userText)
+                Contents.of(*parts.toTypedArray())
+            } else {
+                Contents.of(Content.Text(request.userText))
+            }
+            conversation.sendMessageAsync(contents).collect { message ->
                 val text = message.extractText()
                 if (text.isNotBlank()) {
                     // LiteRT-LM may emit cumulative messages OR per-step

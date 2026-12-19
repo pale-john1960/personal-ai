@@ -77,6 +77,13 @@ class DemoEngine : InferenceEngine {
     )
 
     internal fun replyFor(request: GenerateRequest): Reply {
+        if (request.imagePaths.isNotEmpty()) {
+            return Reply(
+                "I can see you attached an image. The demo engine can't actually view " +
+                    "pictures — link a vision model (like Gemma 4 E2B/E4B from Get a Model) " +
+                    "and I'll really see it."
+            )
+        }
         val input = request.userText.trim()
         return when (request.scenarioId) {
             Scenario.STORYTELLER_ID -> storyReply(request)
