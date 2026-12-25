@@ -35,12 +35,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.personalai.app.domain.ChatDirection
+import com.personalai.app.domain.L10n
 import com.personalai.app.domain.Message
 import com.personalai.app.domain.MessageKind
 import com.personalai.app.domain.MessageRole
@@ -83,8 +86,11 @@ import com.personalai.app.ui.ChatStreamState
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.FaintArtworkBackground
 import com.personalai.app.ui.components.RichMessageText
+import com.personalai.app.ui.components.TypingDots
+import com.personalai.app.ui.components.MarkdownText
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.StatusDot
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 import com.personalai.app.util.formatMessageTime
 import kotlinx.coroutines.launch
@@ -118,6 +124,7 @@ fun ChatScreen(
     val streamingImage = stream.image
     val pendingChoices = stream.choices
 
+    val settings by vm.settings.collectAsState()
     val chat = chats.firstOrNull { it.id == chatId }
     val persona = personas.firstOrNull { it.id == chat?.personaId }
     val capabilities = remember(persona) {
@@ -133,16 +140,27 @@ fun ChatScreen(
     var imageDialog by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
-    // Auto-scroll when messages grow or streaming starts.
-    LaunchedEffect(messages.size, streamingText != null) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    // Live auto-scroll while the reply streams: snaps to the bottom on every
+    // chunk, but pauses the moment the user scrolls up, and resumes when
+    // they return to the bottom.
+    val autoScroll = remember { mutableStateOf(true) }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (!listState.isScrollInProgress) {
+            autoScroll.value = !listState.canScrollForward
+        }
+    }
+    LaunchedEffect(messages.size, streamingText, generating) {
+        if (autoScroll.value) {
+            val last = listState.layoutInfo.totalItemsCount - 1
+            if (last >= 0) listState.scrollToItem(last)
+        }
     }
 
     // Dictation: runtime RECORD_AUDIO permission, then platform
     // SpeechRecognizer → plain text message (app code).
     var speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
+        putExtra(RecognizerIntent.EXTRA_PROMPT, t("chat.speakPrompt"))
     }
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -157,9 +175,9 @@ fun ChatScreen(
     ) { granted ->
         if (granted) {
             runCatching { speechLauncher.launch(speechIntent) }
-                .onFailure { vm.notify("Dictation isn't available on this device.") }
+                .onFailure { vm.notify(L10n.t("chat.dictationUnavailable")) }
         } else {
-            vm.notify("Microphone permission is needed for dictation — grant it in app settings.")
+            vm.notify(L10n.t("chat.micPermissionNeeded"))
         }
     }
 
@@ -169,7 +187,7 @@ fun ChatScreen(
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted) {
             runCatching { speechLauncher.launch(speechIntent) }
-                .onFailure { vm.notify("Dictation isn't available on this device.") }
+                .onFailure { vm.notify(L10n.t("chat.dictationUnavailable")) }
         } else {
             micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
         }
@@ -192,9 +210,9 @@ fun ChatScreen(
             }.getOrNull()
             if (copied != null) {
                 pendingImage = copied
-                vm.notify("Image attached — type your question and send.")
+                vm.notify(L10n.t("chat.imageAttached"))
             } else {
-                vm.notify("That image couldn't be read.")
+                vm.notify(L10n.t("chat.imageUnreadable"))
             }
         }
     }
@@ -209,7 +227,7 @@ fun ChatScreen(
                     ?.use { it.readText() }?.take(4000)
             }.getOrNull()
             if (text.isNullOrBlank()) {
-                vm.notify("That file couldn't be read as text.")
+                vm.notify(L10n.t("chat.fileUnreadable"))
             } else {
                 val name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
                 pendingFile = name to text
@@ -235,7 +253,7 @@ fun ChatScreen(
             ) {
                 ArtworkImage(
                     asset = persona?.backgroundAsset ?: spec.backgroundAsset,
-                    contentDescription = "Cover artwork",
+                    contentDescription = t("chat.coverArtwork"),
                     modifier = Modifier.fillMaxSize(),
                 )
                 // Scrim so controls stay readable on any artwork.
@@ -259,7 +277,7 @@ fun ChatScreen(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = t("common.back"),
                         tint = androidx.compose.ui.graphics.Color.White,
                     )
                 }
@@ -283,7 +301,7 @@ fun ChatScreen(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = persona?.name ?: "Chat",
+                            text = persona?.name ?: t("chat.fallbackTitle"),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             color = androidx.compose.ui.graphics.Color.White,
@@ -294,7 +312,7 @@ fun ChatScreen(
                             },
                         )
                         Text(
-                            text = persona?.tagline?.ifBlank { null } ?: "Always here for you",
+                            text = persona?.tagline?.ifBlank { null } ?: t("chat.alwaysHere"),
                             style = MaterialTheme.typography.labelMedium,
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                             color = spec.gold,
@@ -323,7 +341,7 @@ fun ChatScreen(
                             Spacer(Modifier.width(4.dp))
                             Icon(
                                 Icons.Rounded.Edit,
-                                contentDescription = "Manage models",
+                                contentDescription = t("chat.manageModels"),
                                 modifier = Modifier.size(11.dp),
                                 tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
                             )
@@ -337,7 +355,7 @@ fun ChatScreen(
                     ) {
                         Icon(
                             Icons.Rounded.IosShare,
-                            contentDescription = "Export chat",
+                            contentDescription = t("chat.export"),
                             tint = androidx.compose.ui.graphics.Color.White,
                         )
                     }
@@ -350,7 +368,7 @@ fun ChatScreen(
                     ) {
                         Icon(
                             Icons.Rounded.Menu,
-                            contentDescription = "Menu",
+                            contentDescription = t("common.menu"),
                             tint = androidx.compose.ui.graphics.Color.White,
                         )
                     }
@@ -363,7 +381,7 @@ fun ChatScreen(
                         ) {
                             Icon(
                                 Icons.Rounded.Edit,
-                                contentDescription = "AI Profile",
+                                contentDescription = t("chat.profile"),
                                 tint = androidx.compose.ui.graphics.Color.White,
                             )
                         }
@@ -379,8 +397,8 @@ fun ChatScreen(
                 ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                         Text(
-                            text = if ((stream.engineStatus ?: "").startsWith("On-device")) "Loading model — first reply can take a while…"
-                            else "Thinking…",
+                            text = if (stream.onDevice) t("chat.loadingModel")
+                            else t("chat.thinking"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -414,6 +432,8 @@ fun ChatScreen(
                         onSpeak = { text -> vm.speak(text) },
                         speechOutput = capabilities.speechOutput,
                         onChoose = { vm.chooseOption(chatId, it) },
+                        copyAsPlain = settings.copyFormat == "plain",
+                        onCopied = { vm.notify(it) },
                     )
                 }
                 if (streamingText != null || generating) {
@@ -470,10 +490,10 @@ fun ChatScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     pendingFile?.let { (name, _) ->
-                        AttachmentChip(label = "📄 $name") { pendingFile = null }
+                        AttachmentChip(label = t("chat.fileChip", name)) { pendingFile = null }
                     }
                     pendingImage?.let {
-                        AttachmentChip(label = "🖼 Image attached") { pendingImage = null }
+                        AttachmentChip(label = t("chat.imageChip")) { pendingImage = null }
                     }
                 }
             }
@@ -489,12 +509,12 @@ fun ChatScreen(
                 ) {
                     Box {
                         IconButton(onClick = { attachMenu = true }) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Attach")
+                            Icon(Icons.Rounded.Add, contentDescription = t("chat.attach"))
                         }
                         DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
                             if (capabilities.fileUpload) {
                                 DropdownMenuItem(
-                                    text = { Text("Attach text file") },
+                                    text = { Text(t("chat.attachTextFile")) },
                                     leadingIcon = { Icon(Icons.Rounded.Image, null) },
                                     onClick = {
                                         attachMenu = false
@@ -504,7 +524,7 @@ fun ChatScreen(
                             }
                             if (capabilities.imageGeneration) {
                                 DropdownMenuItem(
-                                    text = { Text("Generate image") },
+                                    text = { Text(t("chat.generateImage")) },
                                     leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) },
                                     onClick = {
                                         attachMenu = false
@@ -513,32 +533,29 @@ fun ChatScreen(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Ask about an image") },
+                                text = { Text(t("chat.askImage")) },
                                 leadingIcon = { Icon(Icons.Rounded.CameraAlt, null) },
                                 onClick = {
                                     attachMenu = false
                                     if (capabilities.visionInput) {
                                         imagePicker.launch("image/*")
                                     } else {
-                                        vm.notify(
-                                            "This model can't see images yet — download a vision model " +
-                                                "(Gemma 4 E2B/E4B) from Get a Model and link it."
-                                        )
+                                        vm.notify(L10n.t("chat.visionUnsupported"))
                                     }
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Web search") },
+                                text = { Text(t("chat.webSearch")) },
                                 leadingIcon = { Icon(Icons.Rounded.Language, null) },
                                 onClick = {
                                     attachMenu = false
-                                    vm.notify("Web search needs a search-provider key — arriving in a later phase.")
+                                    vm.notify(L10n.t("chat.searchComingSoon"))
                                 },
                             )
                         }
                     }
                     IconButton(onClick = { startDictation() }) {
-                        Icon(Icons.Rounded.Mic, contentDescription = "Dictate")
+                        Icon(Icons.Rounded.Mic, contentDescription = t("chat.dictate"))
                     }
                     Surface(
                         shape = RoundedCornerShape(24.dp),
@@ -557,7 +574,7 @@ fun ChatScreen(
                                 Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                                     if (input.isEmpty()) {
                                         Text(
-                                            "Type a message…",
+                                            t("chat.typeMessage"),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -570,7 +587,7 @@ fun ChatScreen(
                     Spacer(Modifier.width(4.dp))
                     if (generating) {
                         IconButton(onClick = { vm.stopGeneration(chatId) }) {
-                            Icon(Icons.Rounded.Stop, contentDescription = "Stop", tint = spec.gold)
+                            Icon(Icons.Rounded.Stop, contentDescription = t("chat.stop"), tint = spec.gold)
                         }
                     } else {
                         IconButton(
@@ -596,7 +613,7 @@ fun ChatScreen(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Send",
+                                contentDescription = t("chat.send"),
                                 tint = if (input.isNotBlank()) spec.gold
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -610,7 +627,7 @@ fun ChatScreen(
         exportDialog?.let { transcript ->
             AlertDialog(
                 onDismissRequest = { exportDialog = null },
-                title = { Text("Export chat") },
+                title = { Text(t("chat.export")) },
                 text = {
                     androidx.compose.foundation.lazy.LazyColumn(
                         modifier = Modifier.heightIn(max = 320.dp),
@@ -628,11 +645,11 @@ fun ChatScreen(
                     TextButton(onClick = {
                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(transcript))
                         exportDialog = null
-                        vm.notify("Chat transcript copied to clipboard.")
-                    }) { Text("Copy transcript") }
+                        vm.notify(L10n.t("chat.copiedTranscript"))
+                    }) { Text(t("chat.copyTranscript")) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { exportDialog = null }) { Text("Close") }
+                    TextButton(onClick = { exportDialog = null }) { Text(t("common.close")) }
                 },
             )
         }
@@ -642,20 +659,18 @@ fun ChatScreen(
             var prompt by remember { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = { imageDialog = false },
-                title = { Text("Generate an image") },
+                title = { Text(t("chat.generateImage")) },
                 text = {
                     Column {
                         Text(
-                            "Describe the image you want. With the demo engine you'll get a " +
-                                "labelled placeholder illustration; real generation unlocks with " +
-                                "an image-capable model.",
+                            t("chat.imageDialogText"),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = prompt,
                             onValueChange = { prompt = it },
-                            placeholder = { Text("A lighthouse above a sea of clouds…") },
+                            placeholder = { Text(t("chat.imagePromptHint")) },
                             singleLine = false,
                             maxLines = 3,
                         )
@@ -668,10 +683,10 @@ fun ChatScreen(
                             vm.requestImageGeneration(chatId, prompt)
                         },
                         enabled = prompt.isNotBlank(),
-                    ) { Text("Generate") }
+                    ) { Text(t("common.generate")) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { imageDialog = false }) { Text("Cancel") }
+                    TextButton(onClick = { imageDialog = false }) { Text(t("common.cancel")) }
                 },
             )
         }
@@ -691,9 +706,22 @@ private fun MessageBubble(
     onSpeak: (String) -> Unit,
     speechOutput: Boolean,
     onChoose: (String) -> Unit,
+    copyAsPlain: Boolean,
+    onCopied: (String) -> Unit,
 ) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val direction = TextDirectionDetector.resolve(message.text, directionOverride)
     val isRtl = direction == ResolvedDirection.RTL
+
+    fun copyMessage() {
+        val payload = if (copyAsPlain) MarkdownText.toPlain(message.text) else message.text
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(payload))
+        onCopied(
+            com.personalai.app.domain.L10n.t(
+                if (copyAsPlain) "chat.copiedPlain" else "chat.copiedRaw"
+            )
+        )
+    }
 
     when (message.kind) {
         MessageKind.NOTICE -> NoticeBubble(message.text)
@@ -733,7 +761,7 @@ private fun MessageBubble(
                             message.imageAsset?.let { asset ->
                                 ArtworkImage(
                                     asset = asset,
-                                    contentDescription = "Illustration",
+                                    contentDescription = t("chat.illustration"),
                                     modifier = Modifier
                                         .widthIn(max = 260.dp)
                                         .height(150.dp)
@@ -756,10 +784,24 @@ private fun MessageBubble(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 )
+                                if (message.text.isNotBlank()) {
+                                    Icon(
+                                        Icons.Rounded.ContentCopy,
+                                        contentDescription = t("chat.copyMessage"),
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                                indication = null,
+                                            ) { copyMessage() },
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 if (!isUser && speechOutput && message.text.isNotBlank()) {
                                     Icon(
                                         Icons.Rounded.VolumeUp,
-                                        contentDescription = "Read aloud",
+                                        contentDescription = t("chat.readAloud"),
                                         modifier = Modifier
                                             .size(16.dp)
                                             .clip(CircleShape)
@@ -837,16 +879,7 @@ private fun StreamingBubble(text: String, image: String?, persona: Persona?, vis
                         modifier = Modifier.widthIn(max = 260.dp),
                     )
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        repeat(3) { i ->
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f + 0.2f * i)),
-                            )
-                        }
-                    }
+                    TypingDots()
                 }
             }
         }
@@ -896,7 +929,7 @@ private fun ErrorBubble(text: String, isRtl: Boolean, onRetry: () -> Unit) {
                 TextButton(onClick = onRetry) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Retry")
+                    Text(t("common.retry"))
                 }
             }
         }
@@ -917,7 +950,7 @@ private fun AttachmentChip(label: String, onRemove: () -> Unit) {
             Text(label, style = MaterialTheme.typography.labelSmall)
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = "Remove attachment",
+                contentDescription = t("chat.removeAttachment"),
                 modifier = Modifier
                     .size(16.dp)
                     .clickable(onClick = onRemove),
