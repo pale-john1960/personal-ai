@@ -58,7 +58,7 @@ import com.personalai.app.domain.Persona
 import com.personalai.app.domain.SUGGESTED_TRAITS
 import com.personalai.app.domain.Scenario
 import com.personalai.app.domain.TONES
-import com.personalai.app.domain.i18n.BundledLabels
+import com.personalai.app.domain.BundledLabels
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.PersonaAvatar

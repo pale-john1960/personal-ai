@@ -1,4 +1,4 @@
-package com.personalai.app.domain.i18n
+package com.personalai.app.domain
 
 /**
  * موج دوم ترجمهٔ فارسی (خطاها، پیام‌های موتور، اعتبارسنجی، لحن‌ها و ویژگی‌ها،

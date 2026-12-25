@@ -1,4 +1,4 @@
-package com.personalai.app.domain.i18n
+package com.personalai.app.domain
 
 /**
  * 第二批简体中文翻译（错误、引擎消息、输入校验、语气与特质、场景开场、

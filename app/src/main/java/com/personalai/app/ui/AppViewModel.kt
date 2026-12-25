@@ -178,9 +178,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         val current = repo.observePersonas().first()
         Seed.PERSONAS.forEach { seed ->
             val stored = current.firstOrNull { it.name == seed.name } ?: return@forEach
-            val tagline = com.personalai.app.domain.i18n.SeedLocalizer
+            val tagline = com.personalai.app.domain.SeedLocalizer
                 .taglineFor(seed.name, stored.tagline, tag)
-            val description = com.personalai.app.domain.i18n.SeedLocalizer
+            val description = com.personalai.app.domain.SeedLocalizer
                 .descriptionFor(seed.name, stored.description, tag)
             if (tagline != null || description != null) {
                 repo.savePersona(
@@ -195,11 +195,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         // their denormalized chat previews:
         repo.observeChats().first().forEach { chat ->
             repo.messagesFor(chat.id).forEach { message ->
-                val localized = com.personalai.app.domain.i18n.SeedLocalizer
+                val localized = com.personalai.app.domain.SeedLocalizer
                     .messageFor(message.text, tag)
                 val choices = if (message.choices.isEmpty()) message.choices
                 else message.choices.map {
-                    com.personalai.app.domain.i18n.SeedLocalizer.choiceFor(it, tag) ?: it
+                    com.personalai.app.domain.SeedLocalizer.choiceFor(it, tag) ?: it
                 }
                 if ((localized != null && localized != message.text) || choices != message.choices) {
                     repo.updateMessage(
@@ -210,7 +210,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
         // Seeded sample memories:
         repo.observeMemories().first().forEach { memory ->
-            val localized = com.personalai.app.domain.i18n.SeedLocalizer
+            val localized = com.personalai.app.domain.SeedLocalizer
                 .memoryFor(memory.text, tag)
             if (localized != null && localized != memory.text) {
                 repo.updateMemory(memory.copy(text = localized))
@@ -291,13 +291,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         val existing = repo.lastMessage(chatId)
         if (existing == null) {
             val opening = persona.greeting
-                ?: com.personalai.app.domain.i18n.BundledLabels
+                ?: com.personalai.app.domain.BundledLabels
                     .SCENARIO_OPENING_KEYS[persona.scenarioId]
                     ?.let { L10n.t(it) }
                 ?: Scenario.byId(persona.scenarioId).openingLine
             if (opening != null) {
                 val choices = if (persona.scenarioId == Scenario.GAME_MAKER_ID) {
-                    com.personalai.app.domain.i18n.BundledLabels.GAME_CHOICE_KEYS.map { L10n.t(it) }
+                    com.personalai.app.domain.BundledLabels.GAME_CHOICE_KEYS.map { L10n.t(it) }
                 } else {
                     emptyList()
                 }

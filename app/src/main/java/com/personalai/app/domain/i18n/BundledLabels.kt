@@ -1,4 +1,4 @@
-package com.personalai.app.domain.i18n
+package com.personalai.app.domain
 
 /**
  * Key maps for the bundled English-canonical labels (tones, suggested

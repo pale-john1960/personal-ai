@@ -1,4 +1,4 @@
-package com.personalai.app.domain.i18n
+package com.personalai.app.domain
 
 /**
  * Second wave of English strings (errors, engine messages, validation,

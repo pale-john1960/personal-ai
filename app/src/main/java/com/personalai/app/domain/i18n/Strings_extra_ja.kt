@@ -1,4 +1,4 @@
-package com.personalai.app.domain.i18n
+package com.personalai.app.domain
 
 /**
  * 第二波の日本語翻訳（エラー、エンジンメッセージ、バリデーション、口調・性格、

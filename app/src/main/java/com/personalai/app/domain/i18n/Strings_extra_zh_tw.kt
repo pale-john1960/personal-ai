@@ -1,4 +1,4 @@
-package com.personalai.app.domain.i18n
+package com.personalai.app.domain
 
 /**
  * 第二批繁體中文翻譯（錯誤、引擎訊息、輸入驗證、語氣與特質、場景開場、

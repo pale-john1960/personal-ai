@@ -1,4 +1,4 @@
-package com.personalai.app.domain.i18n
+package com.personalai.app.domain
 
 import com.personalai.app.domain.L10n
 import com.personalai.app.domain.Translations

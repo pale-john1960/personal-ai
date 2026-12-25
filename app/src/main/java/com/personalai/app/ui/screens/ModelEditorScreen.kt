@@ -387,12 +387,15 @@ fun ModelEditorScreen(
                     vm.testModel(model) { result ->
                         testing = false
                         testOk = result is AppResult.Ok
+                        // Runs later (async) — outside composable context, so
+                        // resolve via the synced non-composable resolver.
+                        val L = com.personalai.app.domain.L10n
                         testStatus = when (result) {
                             is AppResult.Ok ->
                                 if (model.source == ModelSource.LOCAL) {
-                                    t("modelEditor.ready") + (vm.activeBackend()?.let { " · $it" } ?: "")
+                                    L.t("modelEditor.ready") + (vm.activeBackend()?.let { " · $it" } ?: "")
                                 } else {
-                                    t("modelEditor.configValid")
+                                    L.t("modelEditor.configValid")
                                 }
                             is AppResult.Err -> (result as AppResult.Err).error.userMessage
                         }
