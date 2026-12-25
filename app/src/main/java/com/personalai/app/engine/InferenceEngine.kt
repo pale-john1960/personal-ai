@@ -16,7 +16,16 @@ data class GenerateRequest(
     val scenarioId: String,
     /** Absolute paths of images attached to this turn (vision models). */
     val imagePaths: List<String> = emptyList(),
+    /** Web-search results ("Search web results for …") shown to the model on
+     *  this turn — either from the manual Web-search action or a fulfilled
+     *  Gemma tool call. Prepended to the current user turn only, never to
+     *  stored history. */
+    val searchContext: String? = null,
 )
+
+/** The text of the CURRENT user turn with any web-search context prepended. */
+internal fun GenerateRequest.currentTurnText(): String =
+    searchContext?.takeIf { it.isNotBlank() }?.let { "$it\n\n$userText" } ?: userText
 
 /** One streamed piece of a reply.
  *
