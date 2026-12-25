@@ -27,6 +27,9 @@ data class AppSettings(
     /** Copy behaviour of the per-message copy button: "raw" copies the
      *  original markdown; "plain" copies clean rendered text. */
     val copyFormat: String = "raw",
+    /** Biometric app lock: when true, the app asks for fingerprint/face
+     *  (or device credential) when brought to the foreground. */
+    val appLockEnabled: Boolean = false,
     val welcomeSeen: Boolean = false,
 )
 
@@ -42,6 +45,7 @@ class SettingsStore(private val context: Context) {
         val VIBRATION = booleanPreferencesKey("vibration_enabled")
         val PRIVACY = booleanPreferencesKey("privacy_mode")
         val COPY_FORMAT = stringPreferencesKey("copy_format")
+        val APP_LOCK = booleanPreferencesKey("app_lock_enabled")
         val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
     }
 
@@ -56,6 +60,7 @@ class SettingsStore(private val context: Context) {
         vibrationEnabled = p[Keys.VIBRATION] ?: false,
         privacyMode = p[Keys.PRIVACY] ?: false,
         copyFormat = p[Keys.COPY_FORMAT] ?: "raw",
+        appLockEnabled = p[Keys.APP_LOCK] ?: false,
         welcomeSeen = p[Keys.WELCOME_SEEN] ?: false,
     )
 
@@ -74,6 +79,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.VIBRATION] = next.vibrationEnabled
             p[Keys.PRIVACY] = next.privacyMode
             p[Keys.COPY_FORMAT] = next.copyFormat
+            p[Keys.APP_LOCK] = next.appLockEnabled
             p[Keys.WELCOME_SEEN] = next.welcomeSeen
         }
     }
