@@ -10,6 +10,7 @@ import com.personalai.app.data.Seed
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppResult
 import com.personalai.app.domain.Chat
+import com.personalai.app.domain.GemmaToolCall
 import com.personalai.app.domain.L10n
 import com.personalai.app.domain.MemoryItem
 import com.personalai.app.domain.Message
@@ -25,6 +26,7 @@ import com.personalai.app.engine.GenerateRequest
 import com.personalai.app.engine.InferenceEngine
 import com.personalai.app.engine.ModelFileValidator
 import com.personalai.app.engine.Turn
+import com.personalai.app.engine.WebSearchService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -78,6 +80,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     val personas: StateFlow<List<Persona>> = repo.observePersonas()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val scenarios: StateFlow<List<Scenario>> = repo.observeScenarios()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val models: StateFlow<List<AiModel>> = repo.observeModels()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val chats: StateFlow<List<Chat>> = repo.observeChats()
@@ -115,6 +119,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val lastFailed = mutableMapOf<Long, String>()
     private var tts: TextToSpeech? = null
 
+    /** Web-search context captured by the manual search action; attached to
+     *  the NEXT message sent in that chat (then cleared). */
+    private val pendingSearchContext = mutableMapOf<Long, String>()
+
     /** Serialises on-device (LiteRT-LM) inference across chats: one model,
      *  one native engine — concurrent conversations are queued, each chat's
      *  UI still streams its own reply. API engines run fully parallel. */
@@ -138,7 +146,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val importProgress: StateFlow<Int?> = _importProgress
 
     init {
-        viewModelScope.launch { seedIfEmpty() }
+        viewModelScope.launch {
+            seedIfEmpty()
+            repo.seedScenariosIfEmpty()
+        }
         // Keep the non-composable resolver in sync (snackbars, engine labels)
         // so background messages follow the selected language too.
         viewModelScope.launch {
@@ -264,7 +275,38 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     imageAsset = stored.firstOrNull(),
                 )
             )
-            generateReply(chatId, persona, trimmed, imagePaths = imagePaths)
+            generateReply(chatId, persona, trimmed, imagePaths = imagePaths, searchContext = pendingSearchContext.remove(chatId))
+        }
+    }
+
+    /** Manual web search: runs the query, shows the results as a card in the
+     *  chat and remembers them as context for the next message. */
+    fun runWebSearch(chatId: Long, query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty() || streamFor(chatId).generating) return
+        updateStream(chatId) { it.copy(generating = true) }
+        viewModelScope.launch {
+            val results = WebSearchService.search(trimmed)
+            removeStream(chatId)
+            when (results) {
+                is AppResult.Ok -> {
+                    if (results.value.isEmpty()) {
+                        notify(L10n.t("search.noResults"))
+                    } else {
+                        repo.addMessage(
+                            Message(
+                                chatId = chatId, role = MessageRole.ASSISTANT,
+                                kind = MessageKind.WEB_RESULT,
+                                text = WebSearchService.displayMarkdown(trimmed, results.value),
+                            )
+                        )
+                        pendingSearchContext[chatId] =
+                            WebSearchService.contextPayload(trimmed, results.value)
+                        notify(L10n.t("search.resultsReady", results.value.size))
+                    }
+                }
+                is AppResult.Err -> notify(L10n.t("search.failed", results.error.userMessage))
+            }
         }
     }
 
@@ -347,6 +389,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         userText: String,
         isRetry: Boolean = false,
         imagePaths: List<String> = emptyList(),
+        searchContext: String? = null,
     ) {
         generationJobs[chatId]?.cancel()
         updateStream(chatId) { it.copy(generating = true, text = "", image = null, choices = emptyList()) }
@@ -369,9 +412,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 val systemPrompt = PromptComposer.compose(
                     globalPrompt = settings.value.globalSystemPrompt,
-                    scenario = Scenario.byId(persona.scenarioId),
+                    scenario = repo.scenario(persona.scenarioId) ?: Scenario.byId(persona.scenarioId),
                     persona = persona,
                     memories = memoryTexts,
+                    appLanguageTag = settings.value.languageTag,
                 )
                 val history = repo.historyTurns(chatId).takeLast(
                     (model?.historyTurns ?: 12) * 2
@@ -380,52 +424,109 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 var finalImage: String? = null
                 var finalChoices: List<String> = emptyList()
 
-                // The engine emits a cold Flow; collect it inside the lock for
-                // on-device models so the native engine serves ONE conversation
-                // at a time (LiteRT-LM does not tolerate concurrency). Other
-                // chats' requests queue here and stream when the lock frees —
-                // while each chat's UI already shows its own "thinking" state.
-                val isLocal = model == null || model.source == ModelSource.LOCAL
-                suspend fun runGeneration() {
-                    engine.generate(
-                        GenerateRequest(
-                            model = model,
-                            systemPrompt = systemPrompt,
-                            history = history,
-                            userText = userText,
-                            scenarioId = persona.scenarioId,
-                            imagePaths = imagePaths,
-                        )
-                    ).collect { chunk ->
-                        when (chunk) {
-                            is GenerateChunk.Text -> {
-                                finalText = chunk.text
-                                updateStream(chatId) { it.copy(text = chunk.text) }
-                            }
-                            is GenerateChunk.Image -> {
-                                finalImage = chunk.assetOrPath
-                                updateStream(chatId) { it.copy(image = chunk.assetOrPath) }
-                            }
-                            is GenerateChunk.Choices -> {
-                                finalChoices = chunk.choices
-                                updateStream(chatId) { it.copy(choices = chunk.choices) }
-                            }
-                            is GenerateChunk.Error -> {
-                                errorShown = true
-                                lastFailed[chatId] = userText
-                                repo.addMessage(
-                                    Message(
-                                        chatId = chatId, role = MessageRole.ASSISTANT,
-                                        kind = MessageKind.ERROR, text = chunk.message,
+                // Gemma tool-calling: after a reply that contains a
+                // web_search tool call, run the search, show the results and
+                // let the model continue from them (one follow-up round).
+                var currentInput = userText
+                var currentContext = searchContext
+                var rounds = 0
+                while (true) {
+                    finalText = ""
+                    finalImage = null
+                    finalChoices = emptyList()
+
+                    // The engine emits a cold Flow; collect it inside the lock for
+                    // on-device models so the native engine serves ONE conversation
+                    // at a time (LiteRT-LM does not tolerate concurrency). Other
+                    // chats' requests queue here and stream when the lock frees —
+                    // while each chat's UI already shows its own "thinking" state.
+                    val isLocal = model == null || model.source == ModelSource.LOCAL
+                    val request = GenerateRequest(
+                        model = model,
+                        systemPrompt = systemPrompt,
+                        history = history,
+                        userText = currentInput,
+                        scenarioId = persona.scenarioId,
+                        imagePaths = imagePaths,
+                        searchContext = currentContext,
+                    )
+                    suspend fun runGeneration() {
+                        engine.generate(request).collect { chunk ->
+                            when (chunk) {
+                                is GenerateChunk.Text -> {
+                                    finalText = chunk.text
+                                    updateStream(chatId) { it.copy(text = chunk.text) }
+                                }
+                                is GenerateChunk.Image -> {
+                                    finalImage = chunk.assetOrPath
+                                    updateStream(chatId) { it.copy(image = chunk.assetOrPath) }
+                                }
+                                is GenerateChunk.Choices -> {
+                                    finalChoices = chunk.choices
+                                    updateStream(chatId) { it.copy(choices = chunk.choices) }
+                                }
+                                is GenerateChunk.Error -> {
+                                    errorShown = true
+                                    lastFailed[chatId] = userText
+                                    repo.addMessage(
+                                        Message(
+                                            chatId = chatId, role = MessageRole.ASSISTANT,
+                                            kind = MessageKind.ERROR, text = chunk.message,
+                                        )
                                     )
-                                )
+                                }
+                                GenerateChunk.Done -> Unit
                             }
-                            GenerateChunk.Done -> Unit
                         }
                     }
+                    if (isLocal) localEngineBusy.withLock { runGeneration() }
+                    else runGeneration()
+
+                    if (errorShown) break
+
+                    val toolCall = GemmaToolCall.parse(finalText)
+                    if (toolCall != null && rounds == 0) {
+                        val query = toolCall.args["query"].orEmpty()
+                        // Persist the model's visible reply with tokens stripped.
+                        val sanitized = GemmaToolCall.strip(finalText).trim()
+                        if (sanitized.isNotBlank()) {
+                            repo.addMessage(
+                                Message(chatId = chatId, role = MessageRole.ASSISTANT, text = sanitized)
+                            )
+                        }
+                        repo.addMessage(
+                            Message(
+                                chatId = chatId, role = MessageRole.SYSTEM_NOTICE,
+                                kind = MessageKind.NOTICE,
+                                text = L10n.t("search.toolNotice", query),
+                            )
+                        )
+                        val results = WebSearchService.search(query)
+                        if (results is AppResult.Ok && results.value.isNotEmpty()) {
+                            repo.addMessage(
+                                Message(
+                                    chatId = chatId, role = MessageRole.ASSISTANT,
+                                    kind = MessageKind.WEB_RESULT,
+                                    text = WebSearchService.displayMarkdown(query, results.value),
+                                )
+                            )
+                            currentContext = WebSearchService.contextPayload(query, results.value)
+                        } else {
+                            repo.addMessage(
+                                Message(
+                                    chatId = chatId, role = MessageRole.SYSTEM_NOTICE,
+                                    kind = MessageKind.NOTICE,
+                                    text = L10n.t("search.toolNoResults"),
+                                )
+                            )
+                            currentContext = null
+                        }
+                        currentInput = L10n.t("search.toolFollowUp")
+                        rounds++
+                        continue
+                    }
+                    break
                 }
-                if (isLocal) localEngineBusy.withLock { runGeneration() }
-                else runGeneration()
 
                 if (!errorShown) {
                     val text = finalText.ifBlank { streamFor(chatId).text.orEmpty() }
@@ -555,6 +656,42 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             if (result is AppResult.Err) notify(result.error.userMessage)
             onDone(result)
         }
+    }
+
+    // --- Scenario CRUD (Scenario Maker + persona editor) -----------------------
+
+    fun saveScenario(scenario: Scenario, onDone: (AppResult<Scenario>) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = repo.saveScenario(scenario)
+            if (result is AppResult.Err) notify(result.error.userMessage)
+            onDone(result)
+        }
+    }
+
+    fun deleteScenario(id: String) {
+        viewModelScope.launch {
+            when (val result = repo.deleteScenario(id)) {
+                is AppResult.Ok -> notify(L10n.t("scenarioMaker.deleted"))
+                is AppResult.Err -> notify(result.error.userMessage)
+            }
+        }
+    }
+
+    /** Preview of the exact prompt injected into the model for [persona] —
+     *  shown in the AI Profile so prompts are never a black box. */
+    suspend fun effectivePromptPreview(persona: Persona): String {
+        val memoryTexts = if (settings.value.memoryEnabled) {
+            memories.value
+                .filter { it.personaId == null || it.personaId == persona.id }
+                .map { it.text }
+        } else emptyList()
+        return PromptComposer.compose(
+            globalPrompt = settings.value.globalSystemPrompt,
+            scenario = repo.scenario(persona.scenarioId) ?: Scenario.byId(persona.scenarioId),
+            persona = persona,
+            memories = memoryTexts,
+            appLanguageTag = settings.value.languageTag,
+        )
     }
 
     fun deletePersona(persona: Persona) {
