@@ -7,6 +7,7 @@ import com.personalai.app.domain.Chat
 import com.personalai.app.domain.MemoryItem
 import com.personalai.app.domain.Message
 import com.personalai.app.domain.Persona
+import com.personalai.app.domain.Scenario
 import com.personalai.app.engine.Turn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,64 @@ class Repository(private val db: AppDatabase) {
     private val chats = db.chatDao()
     private val messages = db.messageDao()
     private val memories = db.memoryDao()
+    private val scenarios = db.scenarioDao()
+
+    // --- Scenarios ------------------------------------------------------------
+
+    fun observeScenarios(): Flow<List<Scenario>> =
+        scenarios.observeAll().map { list -> list.map { it.toDomain() } }
+
+    suspend fun scenario(id: String): Scenario? = withContext(Dispatchers.IO) {
+        scenarios.byId(id)?.toDomain() ?: Scenario.byId(id) // fall back to code catalogue
+    }
+
+    /** Seeds the built-in scenarios once (first run / after clear-all). */
+    suspend fun seedScenariosIfEmpty() = withContext(Dispatchers.IO) {
+        if (scenarios.count() > 0) return@withContext
+        Scenario.ALL.forEach { scenarios.insert(ScenarioEntity.from(it, isBuiltIn = true)) }
+    }
+
+    /** Creates or updates a scenario. Built-ins are updated in place; new
+     *  scenarios get a fresh unique id when [scenario.id] is blank. */
+    suspend fun saveScenario(scenario: Scenario, isBuiltIn: Boolean = false): AppResult<Scenario> =
+        withContext(Dispatchers.IO) {
+            appResult {
+                val id = scenario.id.ifBlank {
+                    "custom_" + java.util.UUID.randomUUID().toString().take(8)
+                }
+                val title = scenario.title.trim()
+                if (title.isEmpty()) throw IllegalArgumentException("Give the scenario a name first.")
+                if (title.length > 40) throw IllegalArgumentException("Scenario names are limited to 40 characters.")
+                if (scenario.framingPrompt.isBlank()) {
+                    throw IllegalArgumentException("Write the scenario prompt first.")
+                }
+                val builtIn = isBuiltIn || scenarios.byId(id)?.isBuiltIn == true
+                val saved = scenario.copy(id = id, title = title)
+                scenarios.insert(ScenarioEntity.from(saved, isBuiltIn = builtIn))
+                saved
+            }
+        }
+
+    /** Deletes a scenario (built-ins included is blocked); personas using it
+     *  are re-pointed to the general scenario so nothing dangles. */
+    suspend fun deleteScenario(id: String): AppResult<Unit> = withContext(Dispatchers.IO) {
+        appResult {
+            val row = scenarios.byId(id)
+            if (row == null) {
+                // Not a DB row (code catalogue id) — only custom rows can go.
+                if (Scenario.ALL.any { it.id == id }) {
+                    throw IllegalArgumentException("Built-in scenarios can't be deleted — edit or copy them instead.")
+                }
+            } else if (row.isBuiltIn) {
+                throw IllegalArgumentException("Built-in scenarios can't be deleted — edit or copy them instead.")
+            }
+            scenarios.delete(id)
+            personas.allForScenario(id).forEach {
+                personas.update(it.copy(scenarioId = Scenario.GENERAL_ID))
+            }
+            Unit
+        }
+    }
 
     // --- Models ------------------------------------------------------------
 
