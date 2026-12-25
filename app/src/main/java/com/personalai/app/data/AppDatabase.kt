@@ -12,8 +12,9 @@ import androidx.room.RoomDatabase
         ChatEntity::class,
         MessageEntity::class,
         MemoryEntity::class,
+        ScenarioEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
     abstract fun messageDao(): MessageDao
     abstract fun memoryDao(): MemoryDao
+    abstract fun scenarioDao(): ScenarioDao
 
     companion object {
         fun build(context: Context): AppDatabase =

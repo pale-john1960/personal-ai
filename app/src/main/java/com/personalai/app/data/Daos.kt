@@ -40,6 +40,9 @@ interface PersonaDao {
     @Query("SELECT * FROM personas WHERE modelId = :modelId")
     suspend fun byModel(modelId: Long): List<PersonaEntity>
 
+    @Query("SELECT * FROM personas WHERE scenarioId = :scenarioId")
+    suspend fun allForScenario(scenarioId: String): List<PersonaEntity>
+
     @Query("SELECT COUNT(*) FROM personas")
     suspend fun count(): Int
 
@@ -129,4 +132,22 @@ interface MemoryDao {
 
     @Query("DELETE FROM memories WHERE personaId = :personaId")
     suspend fun deleteForPersona(personaId: Long)
+}
+
+@Dao
+interface ScenarioDao {
+    @Query("SELECT * FROM scenarios ORDER BY isBuiltIn DESC, createdAt ASC")
+    fun observeAll(): Flow<List<ScenarioEntity>>
+
+    @Query("SELECT * FROM scenarios WHERE id = :id")
+    suspend fun byId(id: String): ScenarioEntity?
+
+    @Query("SELECT COUNT(*) FROM scenarios")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(scenario: ScenarioEntity)
+
+    @Query("DELETE FROM scenarios WHERE id = :id")
+    suspend fun delete(id: String)
 }
