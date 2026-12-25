@@ -290,7 +290,7 @@ internal val STRINGS_ZH_CN: Map<String, String> = mapOf(
     "settings.clearText" to "此设备上的所有聊天、角色、模型配置和记忆都将被删除，无法撤销。",
     "settings.diagnostics" to "诊断",
     "settings.about" to "关于",
-    "settings.aboutVersion" to "个人 AI · 版本 0.4.0\n本地优先。模型由用户按各自许可自行提供。",
+    "settings.aboutVersion" to "个人 AI · 版本 0.4.1\n本地优先。模型由用户按各自许可自行提供。",
 
     // --- Diagnostics ---
     "diag.appMemory" to "应用内存：{0} MB · 设备可用：{1} MB",
@@ -298,7 +298,7 @@ internal val STRINGS_ZH_CN: Map<String, String> = mapOf(
     "diag.note" to "加载的模型大约需要与其文件大小相当的可用内存。若回复迟迟不开始，请关闭其他应用或换用更小的模型。",
 
     // --- About ---
-    "about.version" to "版本 0.4.0",
+    "about.version" to "版本 0.4.1",
     "about.row.chat" to "聊天",
     "about.row.chatDetail" to "与你自己创建和调校的角色",
     "about.row.explore" to "探索",

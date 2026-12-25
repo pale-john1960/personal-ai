@@ -333,7 +333,7 @@ internal val STRINGS_EN: Map<String, String> = mapOf(
     "settings.clearText" to "Every chat, persona, model config and memory on this device will be removed. This can't be undone.",
     "settings.diagnostics" to "Diagnostics",
     "settings.about" to "About",
-    "settings.aboutVersion" to "Personal AI · Version 0.4.0\nLocal-first. Models are user-supplied under their own licenses.",
+    "settings.aboutVersion" to "Personal AI · Version 0.4.1\nLocal-first. Models are user-supplied under their own licenses.",
 
     // --- Diagnostics ---
     "diag.appMemory" to "App memory: {0} MB · Device free: {1} MB",
@@ -341,7 +341,7 @@ internal val STRINGS_EN: Map<String, String> = mapOf(
     "diag.note" to "A loaded model needs roughly its file size in free RAM. If replies fail to start, close other apps or use a smaller model.",
 
     // --- About ---
-    "about.version" to "Version 0.4.0",
+    "about.version" to "Version 0.4.1",
     "about.row.chat" to "Chat",
     "about.row.chatDetail" to "with personas you create and tweak",
     "about.row.explore" to "Explore",

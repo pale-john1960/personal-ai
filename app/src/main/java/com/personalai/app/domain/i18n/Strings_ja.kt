@@ -290,7 +290,7 @@ internal val STRINGS_JA: Map<String, String> = mapOf(
     "settings.clearText" to "この端末のすべてのチャット、ペルソナ、モデル設定、メモリーが削除されます。この操作は取り消せません。",
     "settings.diagnostics" to "診断",
     "settings.about" to "情報",
-    "settings.aboutVersion" to "Personal AI · バージョン0.4.0\nローカルファースト。モデルはユーザーが各ライセンスのもとで用意します。",
+    "settings.aboutVersion" to "Personal AI · バージョン0.4.1\nローカルファースト。モデルはユーザーが各ライセンスのもとで用意します。",
 
     // --- Diagnostics ---
     "diag.appMemory" to "アプリメモリー: {0} MB · 端末空き: {1} MB",
@@ -298,7 +298,7 @@ internal val STRINGS_JA: Map<String, String> = mapOf(
     "diag.note" to "読み込んだモデルにはファイルサイズと同程度の空きRAMが必要です。返答が始まらない場合は他のアプリを閉じるか、小さいモデルを使ってください。",
 
     // --- About ---
-    "about.version" to "バージョン 0.4.0",
+    "about.version" to "バージョン 0.4.1",
     "about.row.chat" to "チャット",
     "about.row.chatDetail" to "自分で作って調整できるペルソナと",
     "about.row.explore" to "探索",

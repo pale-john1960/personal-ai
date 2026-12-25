@@ -24,8 +24,8 @@ android {
         applicationId = "com.personalai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.4.0"
+        versionCode = 3
+        versionName = "0.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Practical ABIs: physical devices (arm64) + emulators (x86_64).

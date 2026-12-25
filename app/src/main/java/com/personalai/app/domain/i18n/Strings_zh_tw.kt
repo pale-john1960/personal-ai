@@ -290,7 +290,7 @@ internal val STRINGS_ZH_TW: Map<String, String> = mapOf(
     "settings.clearText" to "此裝置上的所有聊天、角色、模型設定和記憶都將被刪除，無法復原。",
     "settings.diagnostics" to "診斷",
     "settings.about" to "關於",
-    "settings.aboutVersion" to "個人 AI · 版本 0.4.0\n本機優先。模型由使用者按各自授權自行提供。",
+    "settings.aboutVersion" to "個人 AI · 版本 0.4.1\n本機優先。模型由使用者按各自授權自行提供。",
 
     // --- Diagnostics ---
     "diag.appMemory" to "應用程式記憶體：{0} MB · 裝置可用：{1} MB",
@@ -298,7 +298,7 @@ internal val STRINGS_ZH_TW: Map<String, String> = mapOf(
     "diag.note" to "載入的模型大約需要與其檔案大小相當的可用記憶體。若回覆遲遲不開始，請關閉其他應用程式或換用更小的模型。",
 
     // --- About ---
-    "about.version" to "版本 0.4.0",
+    "about.version" to "版本 0.4.1",
     "about.row.chat" to "聊天",
     "about.row.chatDetail" to "與你自己建立和調校的角色",
     "about.row.explore" to "探索",

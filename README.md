@@ -8,8 +8,18 @@ prompt — and link each one to the AI model *you* choose: a local on-device
 model (`.litertlm`, via LiteRT-LM), an OpenAI-compatible API, Anthropic
 Claude, Google Gemini, or another API. Chat · Explore · Create · Be inspired.
 
-## What's inside (v0.1)
+## What's inside (v0.4.1)
 
+- **Fully translated — 5 languages** (English, 日本語， فارسی， 简体中文,
+  繁體中文）： every screen, every error, every engine/validation message,
+  the seeded companions, scenario openings, demo-engine replies and
+  notifications come from the translation tables (`domain/i18n/`), so any
+  string is a one-line edit. Switching language in Settings recomposes the
+  whole app instantly; the bundled seed content (personas, sample chats,
+  memories) re-localizes itself — user-edited text is never touched.
+- **Bundled Persian typeface — fully offline typography**: Vazirmatn
+  (SIL OFL 1.1, by Saber Rastikerdar) ships inside the APK — no runtime
+  font download, no online dependency anywhere in the typography stack.
 - **Personas, decoupled from models** — many personas can share one model;
   any persona can be re-pointed at another model at any time. The
   personality tweaker is one shared editor used in both the creation flow
@@ -17,10 +27,11 @@ Claude, Google Gemini, or another API. Chat · Explore · Create · Be inspired.
 - **Four default scenarios** — General Chat, Companion, AI Storyteller
   (illustrated instalments), and AI Game Maker (narrative adventure with
   tappable choice chips or free-form actions).
-- **Eight beautiful themes** — Sakura Night (default), Persian Night,
-  Persian Garden, Sakura Light, Midnight, Forest, Ocean, Sunset — each a
-  full Material3 colour scheme with bundled background artwork. Not just
-  light/dark.
+- **Eight beautiful themes — and readable ones** — Sakura Night
+  (default), Persian Night, Persian Garden, Sakura Light, Midnight,
+  Forest, Ocean, Sunset — each a full Material3 colour scheme with
+  bundled background artwork, layered over near-opaque surfaces so every
+  label stays crisp on every theme. Not just light/dark.
 - **Real engines behind one interface** — a clearly-labelled demo engine
   (works with zero setup), real on-device inference via LiteRT-LM 0.18.1,
   and streaming adapters for OpenAI-compatible, Anthropic, and Gemini
@@ -39,10 +50,14 @@ Claude, Google Gemini, or another API. Chat · Explore · Create · Be inspired.
 - **AI Memory** — optional, user-controlled saved memories (global or
   per-persona), injected into the system prompt, with add/delete/reset/
   export-to-clipboard.
-- **Robust error handling** — typed `AppError`/`AppResult` everywhere;
-  failed replies become in-chat error bubbles with **Retry**; stop
-  generation persists the partial reply.
-- **Private by design** — local-first; chats and memories stay on-device.
+- **Robust error handling, localized** — typed `AppError`/`AppResult`
+  everywhere (errors carry i18n keys, resolved at display time in the
+  app's language); failed replies become in-chat error bubbles with
+  **Retry**; stop generation persists the partial reply.
+- **Private by design — offline by default** — local-first; chats and
+  memories stay on-device, and typography is bundled, so the app has no
+  network dependency at all except the optional model APIs the user
+  configures (local-model downloads are opt-in onboarding).
 
 ## Build
 
@@ -52,6 +67,12 @@ Requires JDK 17 and the Android SDK (platform 35, build-tools 35).
 ./scripts/setup-gradle-wrapper.sh   # one-time: fetches the (binary) wrapper jar
 ./gradlew :app:assembleDebug        # debug APK in app/build/outputs/apk/debug/
 ```
+
+The bundled Vazirmatn fonts are materialized automatically before every
+build (`scripts/fetch-fonts.sh` decodes `fonts/*.b64` into `res/font/` with
+SHA-256 verification — same pattern as the wrapper jar). CI
+(`.github/workflows/build.yml`) builds both APKs on every push to `5.3`
+and publishes them to the rolling `latest-build` prerelease.
 
 `minSdk 26` (Android 8.0), `compileSdk/targetSdk 35`. Toolchain: Kotlin
 2.3.21, AGP 8.13.2, KSP 2.3.15, Gradle 8.14.3 (see `gradle/libs.versions.toml`).

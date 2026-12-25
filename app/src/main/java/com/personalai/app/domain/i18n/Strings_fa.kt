@@ -290,7 +290,7 @@ internal val STRINGS_FA: Map<String, String> = mapOf(
     "settings.clearText" to "هر گفتگو، شخصیت، پیکربندی مدل و یادِ روی این دستگاه حذف می‌شود. این کار قابل بازگشت نیست.",
     "settings.diagnostics" to "عیب‌یابی",
     "settings.about" to "درباره",
-    "settings.aboutVersion" to "هوش مصنوعی شخصی · نسخهٔ 0.4.0\nمحلی-محور. مدل‌ها را کاربر با پروانهٔ خودشان فراهم می‌کند.",
+    "settings.aboutVersion" to "هوش مصنوعی شخصی · نسخهٔ 0.4.1\nمحلی-محور. مدل‌ها را کاربر با پروانهٔ خودشان فراهم می‌کند.",
 
     // --- Diagnostics ---
     "diag.appMemory" to "حافظهٔ برنامه: {0} مگابایت · خالیِ دستگاه: {1} مگابایت",
@@ -298,7 +298,7 @@ internal val STRINGS_FA: Map<String, String> = mapOf(
     "diag.note" to "مدلِ بارگذاری‌شده تقریباً به اندازهٔ حجم فایلش رمِ خالی می‌خواهد. اگر پاسخ‌ها شروع نمی‌شوند، برنامه‌های دیگر را ببند یا مدل کوچک‌تری استفاده کن.",
 
     // --- About ---
-    "about.version" to "نسخهٔ 0.4.0",
+    "about.version" to "نسخهٔ 0.4.1",
     "about.row.chat" to "گفتگو",
     "about.row.chatDetail" to "با شخصیت‌هایی که خودت می‌سازی و تنظیم می‌کنی",
     "about.row.explore" to "کاوش",

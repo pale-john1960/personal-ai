@@ -364,3 +364,92 @@ early and often; never keep the only copy of code on a sandbox disk.**
   `caches/8.14.3` + `journal-1`, rebuild transforms from modules cache.
 - Kotlin gotcha: local functions must be declared BEFORE lambdas that
   reference them (cost one build cycle).
+
+## 2026-12-25 — Session 7: v0.4.1 — full 5-language i18n, bundled font, offline typography, readable themes
+
+### Context
+
+Owner feedback round: (a) parts of the app still showed raw English after
+the language picker (several screens never called `t()`), (b) the Persian
+typeface was a RUNTIME download — an online dependency, (c) text was hard
+to read over themed artwork on some screens, (d) the 15 bundled persona
+portraits' seed content (taglines/descriptions, sample chats, memories)
+was English-only, (e) the Saber Rastikerdar tribute was missing from the
+remote branch, (f) errors/messages should all come from the tables so they
+are easy to modify and scale, (g) deliver a signed APK + CI.
+
+### The headline bug: translations never applied app-wide
+
+`LocalAppLanguage` (the CompositionLocal behind every composable `t()`)
+was **never provided anywhere** — every "translated" screen rendered
+English forever regardless of the picker. Fixed in `AppRoot`: the
+selected language is now provided to the whole tree, so switching language
+in Settings recomposes the entire interface instantly.
+
+### i18n completion
+
+- `t()` wired through every remaining screen: Chats, Models, ModelEditor,
+  ModelDownload, Memory, PersonaEditor, Settings' theme dialog, and the
+  MainActivity drawer (entries, "Online" dot, import/export notice).
+- **`AppError` is key-based now** (`error.modelNotFound`, …): the key +
+  args are resolved through `L10n` at DISPLAY time, so errors appear in
+  the app language; `Validation` carries pre-translated strings.
+- Every user-facing message in the ENGINE layer now goes through L10n:
+  validator reasons, API config errors, streaming/HTTP failures, the
+  LiteRT-LM lifecycle errors, web-search errors, repository validation
+  (name lengths, empty inputs…), plus the demo engine's full repertoire.
+- 117 new keys per language, shipped as a second wave `*_extra_*` table
+  merged by `Translations` (base + extra), so future waves add files
+  instead of editing one giant table.
+- **Bundled-label maps** (`BundledLabels`): tones, suggested traits,
+  built-in scenario titles/taglines/openings and the Game Maker's choice
+  set map stored-English values → i18n keys; custom user text passes
+  through untouched (never machine-translated).
+- **`SeedLocalizer` + re-localization**: the 8 seeded companions'
+  taglines/descriptions, the seeded sample-chat texts + choices, and the
+  3 sample memories re-write themselves into the current language
+  whenever it changes. A row counts as untouched only while it still
+  equals a canonical seed value in ANY language — user edits win,
+  always. New chats' scenario openings + game choices are localized at
+  creation time.
+- Vazirmatn tribute (Saber Rastikerdar, Persian original verbatim) on
+  the About screen + license note in 5 languages.
+
+### Bundled font — typography fully offline
+
+- Vazirmatn v33.003 Regular + Bold (SIL OFL 1.1) now ship IN the APK:
+  base64 copies in `fonts/`, decoded into `res/font/` by
+  `scripts/fetch-fonts.sh` (SHA-256-verified) which is wired to `preBuild`
+  — same pattern as the gradle-wrapper jar. The runtime download in
+  `PersianFont` is gone entirely; `MainActivity` now actually passes
+  `rtlLanguage` (it never did before — the font was dead-wired).
+- The release pipeline stays text-only; the CI workflow materializes
+  `fonts/*.b64` on the GitHub side (upstream + checksums) if absent.
+
+### Theme readability (owner: "put very opaque bg, don't mess the design")
+
+- Global scrim over theme artwork: 0.86/0.66/0.86 → **0.95/0.88/0.95**.
+- GlassCard 0.9 → **0.96**; chat list rows 0.72 → **0.95**; chat composer
+  0.7 → **0.96**; bubbles/chips 0.85–0.9 → **0.95**; TraitChip 0.85 → 0.95;
+  chat ambience overlay 0.15 → 0.4; welcome hero gradient slightly deeper.
+  Artwork still peeks through; labels never wash out on any theme.
+
+### CI / delivery
+
+- `.github/workflows/build.yml`: on every push to 5.3 — materialize fonts
+  (committing `fonts/*.b64` if missing, so the repo becomes
+  self-sufficient), `assembleDebug` + `assembleRelease`, sign release with
+  a per-run upload key, publish both APKs to the rolling `latest-build`
+  prerelease.
+- v0.4.1 / versionCode 3; version strings updated in all 5 languages.
+- Local release build signed with a stable keystore for the owner.
+
+### Ops
+
+- Sandbox SSH port 22 blocked → push via `ssh.github.com:443` (the
+  documented KEX workaround); GitHub MCP push_files used for the first
+  two commits before the SSH-over-443 path was re-verified.
+- Two compile fixes during the i18n wave: the extra tables initially
+  declared the wrong package (`domain.i18n` vs the sibling files' actual
+  `domain` package), and `t()` can't run inside async callbacks — use
+  `L10n.t` there (composables only in composable context).
