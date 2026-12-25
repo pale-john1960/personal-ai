@@ -4,6 +4,7 @@ import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppError
 import com.personalai.app.domain.AppResult
 import com.personalai.app.domain.Chat
+import com.personalai.app.domain.L10n
 import com.personalai.app.domain.MemoryItem
 import com.personalai.app.domain.Message
 import com.personalai.app.domain.Persona
@@ -52,10 +53,10 @@ class Repository(private val db: AppDatabase) {
                     "custom_" + java.util.UUID.randomUUID().toString().take(8)
                 }
                 val title = scenario.title.trim()
-                if (title.isEmpty()) throw IllegalArgumentException("Give the scenario a name first.")
-                if (title.length > 40) throw IllegalArgumentException("Scenario names are limited to 40 characters.")
+                if (title.isEmpty()) throw IllegalArgumentException(L10n.t("validation.scenarioNameFirst"))
+                if (title.length > 40) throw IllegalArgumentException(L10n.t("validation.scenarioNameLength"))
                 if (scenario.framingPrompt.isBlank()) {
-                    throw IllegalArgumentException("Write the scenario prompt first.")
+                    throw IllegalArgumentException(L10n.t("validation.scenarioPromptFirst"))
                 }
                 val builtIn = isBuiltIn || scenarios.byId(id)?.isBuiltIn == true
                 val saved = scenario.copy(id = id, title = title)
@@ -72,10 +73,10 @@ class Repository(private val db: AppDatabase) {
             if (row == null) {
                 // Not a DB row (code catalogue id) — only custom rows can go.
                 if (Scenario.ALL.any { it.id == id }) {
-                    throw IllegalArgumentException("Built-in scenarios can't be deleted — edit or copy them instead.")
+                    throw IllegalArgumentException(L10n.t("validation.scenarioBuiltInNoDelete"))
                 }
             } else if (row.isBuiltIn) {
-                throw IllegalArgumentException("Built-in scenarios can't be deleted — edit or copy them instead.")
+                throw IllegalArgumentException(L10n.t("validation.scenarioBuiltInNoDelete"))
             }
             scenarios.delete(id)
             personas.allForScenario(id).forEach {
@@ -124,10 +125,10 @@ class Repository(private val db: AppDatabase) {
     suspend fun savePersona(persona: Persona): AppResult<Persona> = withContext(Dispatchers.IO) {
         appResult {
             val name = persona.name.trim()
-            if (name.isEmpty()) throw IllegalArgumentException("Give your AI a name first.")
-            if (name.length > 40) throw IllegalArgumentException("Names are limited to 40 characters.")
+            if (name.isEmpty()) throw IllegalArgumentException(L10n.t("validation.personaNameFirst"))
+            if (name.length > 40) throw IllegalArgumentException(L10n.t("validation.personaNameLength"))
             if (persona.description.length > 500) {
-                throw IllegalArgumentException("Descriptions are limited to 500 characters.")
+                throw IllegalArgumentException(L10n.t("validation.personaDescriptionLength"))
             }
             val entity = PersonaEntity.from(persona.copy(name = name))
             val id = if (persona.id == 0L) personas.insert(entity) else { personas.update(entity); persona.id }
@@ -213,6 +214,18 @@ class Repository(private val db: AppDatabase) {
         messages.delete(message.id)
     }
 
+    /** Rewrites one message row in place (seed re-localization). */
+    suspend fun updateMessage(message: Message) = withContext(Dispatchers.IO) {
+        messages.update(com.personalai.app.data.MessageEntity.from(message))
+        chats.byId(message.chatId)?.let { chat ->
+            // Keep the denormalized preview in sync with the last message.
+            val last = messages.lastInChat(message.chatId)
+            if (last != null && last.id == message.id) {
+                chats.update(chat.copy(lastMessagePreview = message.text.take(80)))
+            }
+        }
+    }
+
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
         db.clearAllTables()
     }
@@ -228,11 +241,16 @@ class Repository(private val db: AppDatabase) {
     suspend fun addMemory(memory: MemoryItem): AppResult<MemoryItem> = withContext(Dispatchers.IO) {
         appResult {
             val text = memory.text.trim()
-            if (text.isEmpty()) throw IllegalArgumentException("Memory text can't be empty.")
-            if (text.length > 300) throw IllegalArgumentException("Memories are limited to 300 characters.")
+            if (text.isEmpty()) throw IllegalArgumentException(L10n.t("validation.memoryEmpty"))
+            if (text.length > 300) throw IllegalArgumentException(L10n.t("validation.memoryLength"))
             val id = memories.insert(MemoryEntity.from(memory.copy(text = text)))
             memory.copy(id = id, text = text)
         }
+    }
+
+    /** Rewrites one memory row in place (seed re-localization). */
+    suspend fun updateMemory(memory: MemoryItem) = withContext(Dispatchers.IO) {
+        memories.update(MemoryEntity.from(memory))
     }
 
     suspend fun deleteMemory(memory: MemoryItem) = withContext(Dispatchers.IO) {
@@ -246,7 +264,7 @@ class Repository(private val db: AppDatabase) {
     private inline fun <T> appResult(block: () -> T): AppResult<T> = try {
         AppResult.Ok(block())
     } catch (e: IllegalArgumentException) {
-        AppResult.Err(AppError.Validation(e.message ?: "Invalid input."))
+        AppResult.Err(AppError.Validation(e.message ?: L10n.t("validation.invalid")))
     } catch (e: Exception) {
         AppResult.Err(AppError.Storage(e.message ?: e.javaClass.simpleName))
     }

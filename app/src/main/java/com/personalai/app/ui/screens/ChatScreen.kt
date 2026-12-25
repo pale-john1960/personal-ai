@@ -273,7 +273,7 @@ fun ChatScreen(
                     modifier = Modifier
                         .padding(start = 6.dp, top = 4.dp)
                         .clip(CircleShape)
-                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
@@ -351,7 +351,7 @@ fun ChatScreen(
                         onClick = { scope.launch { exportDialog = vm.exportTranscript(chatId) } },
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)),
                     ) {
                         Icon(
                             Icons.Rounded.IosShare,
@@ -364,7 +364,7 @@ fun ChatScreen(
                         onClick = onOpenDrawer,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)),
                     ) {
                         Icon(
                             Icons.Rounded.Menu,
@@ -377,7 +377,7 @@ fun ChatScreen(
                             onClick = { onEditPersona(persona.id) },
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
+                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)),
                         ) {
                             Icon(
                                 Icons.Rounded.Edit,
@@ -392,7 +392,7 @@ fun ChatScreen(
             // Model loading / first-token wait indicator
             if (generating && streamingText.isNullOrBlank()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -466,7 +466,7 @@ fun ChatScreen(
                         Surface(
                             onClick = { vm.chooseOption(chatId, choice) },
                             shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
                         ) {
                             Text(
                                 text = choice,
@@ -499,7 +499,7 @@ fun ChatScreen(
             }
 
             // --- Composer ---
-            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
+            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -559,7 +559,7 @@ fun ChatScreen(
                     }
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
                         modifier = Modifier.weight(1f),
                     ) {
                         BasicTextField(
@@ -822,7 +822,7 @@ private fun MessageBubble(
                                 Surface(
                                     onClick = { onChoose(choice) },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.95f),
                                 ) {
                                     Text(
                                         text = choice,
@@ -891,7 +891,7 @@ private fun NoticeBubble(text: String) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
         ) {
             Text(
                 text = text,
@@ -915,7 +915,7 @@ private fun ErrorBubble(text: String, isRtl: Boolean, onRetry: () -> Unit) {
     ) {
         Surface(
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
-            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text(
@@ -941,7 +941,7 @@ private fun ErrorBubble(text: String, isRtl: Boolean, onRetry: () -> Unit) {
 private fun AttachmentChip(label: String, onRemove: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
     ) {
         Row(
             modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),

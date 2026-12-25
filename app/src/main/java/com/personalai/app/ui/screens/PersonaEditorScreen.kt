@@ -58,11 +58,13 @@ import com.personalai.app.domain.Persona
 import com.personalai.app.domain.SUGGESTED_TRAITS
 import com.personalai.app.domain.Scenario
 import com.personalai.app.domain.TONES
+import com.personalai.app.domain.i18n.BundledLabels
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.components.TraitChip
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 
 /**
@@ -130,10 +132,10 @@ fun PersonaEditorScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onDone) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("common.back"))
             }
             Text(
-                text = if (personaId == null) "New AI Profile" else "AI Profile",
+                text = if (personaId == null) t("persona.newTitle") else t("persona.title"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -163,7 +165,7 @@ fun PersonaEditorScreen(
             ) {
                 Icon(
                     Icons.Rounded.Check,
-                    contentDescription = "Save",
+                    contentDescription = t("common.save"),
                     tint = if (name.isNotBlank()) spec.gold
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -195,7 +197,7 @@ fun PersonaEditorScreen(
                 ) {
                     Icon(
                         Icons.Rounded.PhotoCamera,
-                        contentDescription = "Change avatar",
+                        contentDescription = t("persona.changeAvatar"),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.padding(7.dp),
                     )
@@ -203,14 +205,17 @@ fun PersonaEditorScreen(
             }
         }
         Text(
-            text = name.ifBlank { "Your new AI" },
+            text = name.ifBlank { t("persona.yourNewAi") },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         Text(
-            text = "Model: " + (models.firstOrNull { it.id == modelId }?.name
-                ?: "Demo engine (no model linked)"),
+            text = t(
+                "persona.modelLine",
+                models.firstOrNull { it.id == modelId }?.name
+                    ?: t("persona.demoEngine"),
+            ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
@@ -223,7 +228,7 @@ fun PersonaEditorScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { if (it.length <= 40) name = it },
-                label = { Text("Name") },
+                label = { Text(t("persona.name")) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -231,7 +236,7 @@ fun PersonaEditorScreen(
             OutlinedTextField(
                 value = tagline,
                 onValueChange = { if (it.length <= 60) tagline = it },
-                label = { Text("Tagline (shown in the chat header)") },
+                label = { Text(t("persona.tagline")) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -239,21 +244,24 @@ fun PersonaEditorScreen(
         }
 
         // --- Personality ---
-        SectionHeader("Personality")
+        SectionHeader(t("persona.sectionPersonality"))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 traits.forEach { trait ->
-                    TraitChip(trait, onRemove = { traits = traits - trait })
+                    TraitChip(
+                        BundledLabels.TRAIT_KEYS[trait]?.let { t(it) } ?: trait,
+                        onRemove = { traits = traits - trait },
+                    )
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = traitInput,
                     onValueChange = { traitInput = it },
-                    placeholder = { Text("Add a trait…") },
+                    placeholder = { Text(t("persona.addTraitHint")) },
                     singleLine = true,
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.weight(1f),
@@ -266,18 +274,20 @@ fun PersonaEditorScreen(
                     },
                     enabled = traitInput.isNotBlank(),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add trait", tint = spec.gold)
+                    Icon(Icons.Rounded.Add, contentDescription = t("persona.addTrait"), tint = spec.gold)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SUGGESTED_TRAITS.filter { it !in traits }.take(4).forEach { suggestion ->
+                    val localizedSuggestion =
+                        BundledLabels.TRAIT_KEYS[suggestion]?.let { t(it) } ?: suggestion
                     Surface(
                         onClick = { if (traits.size < 8) traits = traits + suggestion },
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     ) {
                         Text(
-                            "+ $suggestion",
+                            "+ $localizedSuggestion",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -289,7 +299,7 @@ fun PersonaEditorScreen(
             OutlinedTextField(
                 value = description,
                 onValueChange = { if (it.length <= 500) description = it },
-                label = { Text("About your AI") },
+                label = { Text(t("persona.aboutAi")) },
                 supportingText = { Text("${description.length}/500") },
                 minLines = 3,
                 shape = RoundedCornerShape(16.dp),
@@ -303,10 +313,10 @@ fun PersonaEditorScreen(
                 onExpandedChange = { toneExpanded = it },
             ) {
                 OutlinedTextField(
-                    value = tone,
+                    value = BundledLabels.TONE_KEYS[tone]?.let { t(it) } ?: tone,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Tone") },
+                    label = { Text(t("persona.tone")) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(toneExpanded) },
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -319,7 +329,7 @@ fun PersonaEditorScreen(
                 ) {
                     TONES.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option) },
+                            text = { Text(BundledLabels.TONE_KEYS[option]?.let { t(it) } ?: option) },
                             onClick = {
                                 tone = option
                                 toneExpanded = false
@@ -336,10 +346,11 @@ fun PersonaEditorScreen(
                 onExpandedChange = { scenarioExpanded = it },
             ) {
                 OutlinedTextField(
-                    value = Scenario.byId(scenarioId).title,
+                    value = BundledLabels.SCENARIO_TITLE_KEYS[scenarioId]?.let { t(it) }
+                        ?: Scenario.byId(scenarioId).title,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Scenario") },
+                    label = { Text(t("persona.scenario")) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(scenarioExpanded) },
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -351,8 +362,12 @@ fun PersonaEditorScreen(
                     onDismissRequest = { scenarioExpanded = false },
                 ) {
                     Scenario.ALL.forEach { option ->
+                        val localizedTitle =
+                            BundledLabels.SCENARIO_TITLE_KEYS[option.id]?.let { t(it) } ?: option.title
+                        val localizedTagline =
+                            BundledLabels.SCENARIO_TAGLINE_KEYS[option.id]?.let { t(it) } ?: option.tagline
                         DropdownMenuItem(
-                            text = { Text("${option.title} — ${option.tagline}") },
+                            text = { Text("$localizedTitle — $localizedTagline") },
                             onClick = {
                                 scenarioId = option.id
                                 scenarioExpanded = false
@@ -365,7 +380,7 @@ fun PersonaEditorScreen(
             // Model link dropdown — the persona ↔ model binding
             var modelExpanded by remember { mutableStateOf(false) }
             val modelLabel = models.firstOrNull { it.id == modelId }?.name
-                ?: "Demo engine (no model)"
+                ?: t("persona.demoEngineShort")
             ExposedDropdownMenuBox(
                 expanded = modelExpanded,
                 onExpandedChange = { modelExpanded = it },
@@ -374,9 +389,9 @@ fun PersonaEditorScreen(
                     value = modelLabel,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Linked model") },
+                    label = { Text(t("persona.linkedModel")) },
                     supportingText = {
-                        Text("Multiple personas can share one model; re-link any time.")
+                        Text(t("persona.linkedModelHint"))
                     },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(modelExpanded) },
                     shape = RoundedCornerShape(16.dp),
@@ -389,7 +404,7 @@ fun PersonaEditorScreen(
                     onDismissRequest = { modelExpanded = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Demo engine (no model)") },
+                        text = { Text(t("persona.demoEngineShort")) },
                         onClick = {
                             modelId = null
                             modelExpanded = false
@@ -427,10 +442,10 @@ fun PersonaEditorScreen(
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Chat background", style = MaterialTheme.typography.bodyLarge)
+                        Text(t("persona.chatBackground"), style = MaterialTheme.typography.bodyLarge)
                         Text(
                             backgroundAsset?.removeSuffix(".webp")?.replace('_', ' ')
-                                ?: "Follows the active theme",
+                                ?: t("persona.followsTheme"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -446,9 +461,9 @@ fun PersonaEditorScreen(
             OutlinedTextField(
                 value = systemPrompt,
                 onValueChange = { systemPrompt = it },
-                label = { Text("System prompt (this AI's own voice)") },
+                label = { Text(t("persona.systemPrompt")) },
                 supportingText = {
-                    Text("Combined with your global prompt and the scenario framing.")
+                    Text(t("persona.systemPromptHint"))
                 },
                 minLines = 3,
                 shape = RoundedCornerShape(16.dp),
@@ -457,8 +472,8 @@ fun PersonaEditorScreen(
             OutlinedTextField(
                 value = greeting,
                 onValueChange = { greeting = it },
-                label = { Text("Custom greeting (optional)") },
-                supportingText = { Text("Replaces the scenario's opening line in new chats.") },
+                label = { Text(t("persona.greeting")) },
+                supportingText = { Text(t("persona.greetingHint")) },
                 minLines = 2,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -469,7 +484,7 @@ fun PersonaEditorScreen(
                 TextButton(onClick = { deleteConfirm = true }) {
                     Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Delete this AI and its chats")
+                    Text(t("persona.deleteButton"))
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -480,7 +495,7 @@ fun PersonaEditorScreen(
     if (avatarPicker) {
         AlertDialog(
             onDismissRequest = { avatarPicker = false },
-            title = { Text("Choose an avatar") },
+            title = { Text(t("persona.chooseAvatar")) },
             text = {
                 Column {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -508,15 +523,14 @@ fun PersonaEditorScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Original artwork generated for this project — 15 portraits, " +
-                            "or the coloured-initial fallback.",
+                        t("persona.avatarNote"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { avatarPicker = false }) { Text("Done") }
+                TextButton(onClick = { avatarPicker = false }) { Text(t("common.done")) }
             },
         )
     }
@@ -525,7 +539,7 @@ fun PersonaEditorScreen(
     if (bgPicker) {
         AlertDialog(
             onDismissRequest = { bgPicker = false },
-            title = { Text("Chat background") },
+            title = { Text(t("persona.chatBackground")) },
             text = {
                 Column {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -542,7 +556,7 @@ fun PersonaEditorScreen(
                             ) {
                                 ArtworkImage(
                                     asset = file ?: "welcome_sakura_night.webp",
-                                    contentDescription = if (file == null) "Theme default" else null,
+                                    contentDescription = if (file == null) t("persona.themeDefault") else null,
                                     modifier = Modifier
                                         .size(width = 92.dp, height = 64.dp)
                                         .clip(RoundedCornerShape(14.dp)),
@@ -559,14 +573,14 @@ fun PersonaEditorScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "First tile = follow the active theme. Used as the chat screen cover.",
+                        t("persona.backgroundNote"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { bgPicker = false }) { Text("Done") }
+                TextButton(onClick = { bgPicker = false }) { Text(t("common.done")) }
             },
         )
     }
@@ -574,17 +588,17 @@ fun PersonaEditorScreen(
     if (deleteConfirm && existing != null) {
         AlertDialog(
             onDismissRequest = { deleteConfirm = false },
-            title = { Text("Delete ${existing.name}?") },
-            text = { Text("All of their chats and memories will be removed too. This can't be undone.") },
+            title = { Text(t("persona.deleteTitle", existing.name)) },
+            text = { Text(t("persona.deleteText")) },
             confirmButton = {
                 TextButton(onClick = {
                     deleteConfirm = false
                     vm.deletePersona(existing)
                     onDone()
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(t("common.delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { deleteConfirm = false }) { Text(t("common.cancel")) }
             },
         )
     }

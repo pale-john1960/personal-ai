@@ -4,6 +4,7 @@ import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppError
 import com.personalai.app.domain.AppResult
 import com.personalai.app.domain.GameChoiceParser
+import com.personalai.app.domain.L10n
 import com.personalai.app.domain.ModelCapabilities
 import com.personalai.app.domain.Scenario
 import kotlinx.coroutines.Dispatchers
@@ -38,10 +39,10 @@ class OpenAiApiEngine : InferenceEngine {
     override suspend fun load(model: AiModel?): AppResult<Unit> {
         val m = model ?: return AppResult.Err(AppError.EngineNotReady())
         if (m.baseUrl.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This API model has no base URL yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.Validation(L10n.t("engine.noBaseUrl")))
         }
         if (m.remoteModelName.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This API model has no model name yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.Validation(L10n.t("engine.noModelName")))
         }
         return AppResult.Ok(Unit)
     }
@@ -49,7 +50,7 @@ class OpenAiApiEngine : InferenceEngine {
     override fun generate(request: GenerateRequest): Flow<GenerateChunk> = flow {
         val model = request.model
         if (model == null) {
-            emit(GenerateChunk.Error("This persona isn't linked to an API model yet."))
+            emit(GenerateChunk.Error(L10n.t("engine.personaNotLinked")))
             emit(GenerateChunk.Done)
             return@flow
         }
@@ -118,7 +119,7 @@ class OpenAiApiEngine : InferenceEngine {
             }
             finishReply(request, full.toString())
         } catch (e: Exception) {
-            emit(GenerateChunk.Error("API request failed: ${e.message ?: e.javaClass.simpleName}"))
+            emit(GenerateChunk.Error(L10n.t("engine.requestFailed", e.message ?: e.javaClass.simpleName)))
             emit(GenerateChunk.Done)
         } finally {
             connection?.disconnect()
@@ -154,7 +155,8 @@ internal fun httpError(provider: String, code: Int, connection: HttpURLConnectio
     val errorBody = runCatching {
         connection.errorStream?.bufferedReader()?.readText()?.take(300)
     }.getOrNull()
-    return "$provider returned HTTP $code." + if (!errorBody.isNullOrBlank()) " $errorBody" else ""
+    return L10n.t("engine.httpError", provider, code) +
+        if (!errorBody.isNullOrBlank()) " $errorBody" else ""
 }
 
 /** Applies Game Maker / Storyteller choice parsing to a completed reply, then emits Done. */
@@ -163,7 +165,7 @@ internal suspend fun FlowCollector<GenerateChunk>.finishReply(
     text: String,
 ) {
     if (text.isBlank()) {
-        emit(GenerateChunk.Error("The provider returned an empty reply."))
+        emit(GenerateChunk.Error(L10n.t("engine.emptyReply")))
     } else if (request.scenarioId == Scenario.GAME_MAKER_ID || request.scenarioId == Scenario.STORYTELLER_ID) {
         val parsed = GameChoiceParser.parse(text)
         if (parsed.choices.isNotEmpty()) {

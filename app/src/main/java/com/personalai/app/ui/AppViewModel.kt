@@ -149,11 +149,72 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             seedIfEmpty()
             repo.seedScenariosIfEmpty()
+            seedReady = true
+            // Bundled content is seeded English-canonical; switch it to the
+            // persisted language right away (no-op when already right).
+            relocalizeSeedContent()
         }
         // Keep the non-composable resolver in sync (snackbars, engine labels)
-        // so background messages follow the selected language too.
+        // so background messages follow the selected language too, and
+        // re-localize the bundled seed content when the language changes.
         viewModelScope.launch {
-            settings.collect { L10n.currentTag = it.languageTag }
+            settings.collect {
+                L10n.currentTag = it.languageTag
+                if (seedReady) relocalizeSeedContent()
+            }
+        }
+    }
+
+    /** Set once the first-run seed has landed (guards the re-localizer). */
+    private var seedReady = false
+
+    /** Rewrites UNTOUCHED bundled content (the 8 seeded companions' taglines
+     *  and descriptions, the seeded sample-chat messages and memories) into
+     *  the current app language. A row counts as untouched while it still
+     *  equals a canonical seed value in ANY language — anything the user
+     *  edited is left exactly as they wrote it. */
+    private suspend fun relocalizeSeedContent() {
+        val tag = L10n.currentTag
+        val current = repo.observePersonas().first()
+        Seed.PERSONAS.forEach { seed ->
+            val stored = current.firstOrNull { it.name == seed.name } ?: return@forEach
+            val tagline = com.personalai.app.domain.i18n.SeedLocalizer
+                .taglineFor(seed.name, stored.tagline, tag)
+            val description = com.personalai.app.domain.i18n.SeedLocalizer
+                .descriptionFor(seed.name, stored.description, tag)
+            if (tagline != null || description != null) {
+                repo.savePersona(
+                    stored.copy(
+                        tagline = tagline ?: stored.tagline,
+                        description = description ?: stored.description,
+                    )
+                )
+            }
+        }
+        // Seeded sample-chat messages (openings, the tech Q&A pair) and
+        // their denormalized chat previews:
+        repo.observeChats().first().forEach { chat ->
+            repo.messagesFor(chat.id).forEach { message ->
+                val localized = com.personalai.app.domain.i18n.SeedLocalizer
+                    .messageFor(message.text, tag)
+                val choices = if (message.choices.isEmpty()) message.choices
+                else message.choices.map {
+                    com.personalai.app.domain.i18n.SeedLocalizer.choiceFor(it, tag) ?: it
+                }
+                if ((localized != null && localized != message.text) || choices != message.choices) {
+                    repo.updateMessage(
+                        message.copy(text = localized ?: message.text, choices = choices)
+                    )
+                }
+            }
+        }
+        // Seeded sample memories:
+        repo.observeMemories().first().forEach { memory ->
+            val localized = com.personalai.app.domain.i18n.SeedLocalizer
+                .memoryFor(memory.text, tag)
+            if (localized != null && localized != memory.text) {
+                repo.updateMemory(memory.copy(text = localized))
+            }
         }
     }
 
@@ -223,14 +284,20 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Scenario opening line (companion/story/game) as the first message,
-     *  plus a one-time demo-engine notice for brand-new chats. */
+     *  plus a one-time demo-engine notice for brand-new chats. Openings and
+     *  the game choices follow the app language (i18n keys); the scenario's
+     *  stored English opening stays as the fallback for custom scenarios. */
     private suspend fun maybeAddOpening(persona: Persona, chatId: Long, isNew: Boolean) {
         val existing = repo.lastMessage(chatId)
         if (existing == null) {
-            val opening = persona.greeting ?: Scenario.byId(persona.scenarioId).openingLine
+            val opening = persona.greeting
+                ?: com.personalai.app.domain.i18n.BundledLabels
+                    .SCENARIO_OPENING_KEYS[persona.scenarioId]
+                    ?.let { L10n.t(it) }
+                ?: Scenario.byId(persona.scenarioId).openingLine
             if (opening != null) {
                 val choices = if (persona.scenarioId == Scenario.GAME_MAKER_ID) {
-                    listOf("Pick up the brass key", "Call out for the captain", "Look over the rail")
+                    com.personalai.app.domain.i18n.BundledLabels.GAME_CHOICE_KEYS.map { L10n.t(it) }
                 } else {
                     emptyList()
                 }
@@ -350,7 +417,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             repo.addMessage(
                 Message(
                     chatId = chatId, role = MessageRole.USER,
-                    text = "Generate an image: $trimmed",
+                    text = L10n.t("chat.generateImageMsg", trimmed),
                 )
             )
             updateStream(chatId) { it.copy(generating = true) }
@@ -359,7 +426,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     repo.addMessage(
                         Message(
                             chatId = chatId, role = MessageRole.ASSISTANT,
-                            text = "\"$trimmed\"" + if (model == null) " · demo placeholder" else "",
+                            text = "\"$trimmed\"" + if (model == null) L10n.t("chat.demoImageSuffix") else "",
                             kind = MessageKind.IMAGE, imageAsset = result.value,
                         )
                     )
@@ -844,14 +911,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         val persona = repo.persona(chat.personaId)
         val msgs = repo.messagesFor(chatId)
         return buildString {
-            appendLine("Personal AI — ${persona?.name ?: chat.title}")
-            appendLine("Exported ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())}")
+            appendLine(L10n.t("export.header", persona?.name ?: chat.title))
+            appendLine(L10n.t("export.exportedAt", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())))
             appendLine("=".repeat(40))
             msgs.forEach { m ->
                 val who = when (m.role) {
-                    MessageRole.USER -> "You"
-                    MessageRole.ASSISTANT -> persona?.name ?: "AI"
-                    else -> "Notice"
+                    MessageRole.USER -> L10n.t("export.you")
+                    MessageRole.ASSISTANT -> persona?.name ?: L10n.t("export.ai")
+                    else -> L10n.t("export.notice")
                 }
                 appendLine()
                 appendLine("[$who] ${com.personalai.app.util.formatMessageTime(m.createdAt)}")

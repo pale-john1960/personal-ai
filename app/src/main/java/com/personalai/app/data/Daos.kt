@@ -124,6 +124,9 @@ interface MemoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(memory: MemoryEntity): Long
 
+    @Update
+    suspend fun update(memory: MemoryEntity)
+
     @Delete
     suspend fun delete(memory: MemoryEntity)
 

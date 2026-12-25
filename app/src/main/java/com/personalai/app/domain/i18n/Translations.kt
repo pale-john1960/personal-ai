@@ -22,13 +22,15 @@ internal const val LANG_ZH_TW = "zh-TW"
 
 object Translations {
 
-    /** tag → table. English is the source of truth and the fallback. */
+    /** tag → table. English is the source of truth and the fallback.
+     *  Each table = base file + the matching *_extra_* wave (errors, engine
+     *  messages, tones/traits, seed content, demo replies). */
     internal val TABLES: Map<String, Map<String, String>> = mapOf(
-        LANG_EN to STRINGS_EN,
-        LANG_JA to STRINGS_JA,
-        LANG_FA to STRINGS_FA,
-        LANG_ZH_CN to STRINGS_ZH_CN,
-        LANG_ZH_TW to STRINGS_ZH_TW,
+        LANG_EN to (STRINGS_EN + STRINGS_EN_EXTRA),
+        LANG_JA to (STRINGS_JA + STRINGS_JA_EXTRA),
+        LANG_FA to (STRINGS_FA + STRINGS_FA_EXTRA),
+        LANG_ZH_CN to (STRINGS_ZH_CN + STRINGS_ZH_CN_EXTRA),
+        LANG_ZH_TW to (STRINGS_ZH_TW + STRINGS_ZH_TW_EXTRA),
     )
 
     fun tableFor(tag: String): Map<String, String> =

@@ -281,7 +281,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     if (themePicker) {
         AlertDialog(
             onDismissRequest = { themePicker = false },
-            title = { Text("Appearance") },
+            title = { Text(t("settings.appearance")) },
             text = {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),

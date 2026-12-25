@@ -50,6 +50,7 @@ import com.personalai.app.domain.ModelCapabilities
 import com.personalai.app.domain.ModelSource
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.SectionHeader
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 
 /** Add / Edit Model — the five sources from the mockup, per-source fields,
@@ -80,6 +81,7 @@ fun ModelEditorScreen(
     var historyTurns by remember { mutableStateOf((existing?.historyTurns ?: 12).toString()) }
     var caps by remember { mutableStateOf(existing?.capabilities ?: ModelCapabilities()) }
     var testStatus by remember { mutableStateOf<String?>(null) }
+    var testOk by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
 
     LaunchedEffect(existing?.id) {
@@ -135,10 +137,10 @@ fun ModelEditorScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onDone) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("common.back"))
             }
             Text(
-                text = if (modelId == null) "Add Model" else "Edit Model",
+                text = if (modelId == null) t("modelEditor.addTitle") else t("modelEditor.editTitle"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -147,7 +149,7 @@ fun ModelEditorScreen(
                 onClick = {
                     val model = buildModel()
                     if (model.name.isBlank()) {
-                        vm.notify("Give the model a name first.")
+                        vm.notify(com.personalai.app.domain.L10n.t("modelEditor.nameRequired"))
                         return@IconButton
                     }
                     vm.saveModel(model) { result ->
@@ -155,18 +157,18 @@ fun ModelEditorScreen(
                     }
                 },
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = "Save", tint = spec.gold)
+                Icon(Icons.Rounded.Check, contentDescription = t("common.save"), tint = spec.gold)
             }
         }
 
-        SectionHeader("Model Source")
+        SectionHeader(t("modelEditor.sourceSection"))
         Column(Modifier.padding(horizontal = 16.dp)) {
             listOf(
-                ModelSource.LOCAL to "Local Model",
-                ModelSource.OPENAI_COMPATIBLE to "OpenAI Compatible API",
-                ModelSource.ANTHROPIC to "Anthropic Claude",
-                ModelSource.GEMINI to "Google Gemini",
-                ModelSource.OTHER_API to "Other API",
+                ModelSource.LOCAL to t("modelEditor.source.local"),
+                ModelSource.OPENAI_COMPATIBLE to t("modelEditor.source.openaiCompatible"),
+                ModelSource.ANTHROPIC to t("modelEditor.source.anthropic"),
+                ModelSource.GEMINI to t("modelEditor.source.gemini"),
+                ModelSource.OTHER_API to t("modelEditor.source.other"),
             ).forEach { (option, label) ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -188,7 +190,7 @@ fun ModelEditorScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Model name") },
+                label = { Text(t("modelEditor.name")) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -198,13 +200,13 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = localPath,
                     onValueChange = { localPath = it },
-                    label = { Text("Model path (.litertlm or .task)") },
+                    label = { Text(t("modelEditor.path")) },
                     supportingText = {
                         Text(
                             if (localPath.startsWith("content://")) {
-                                "That's a picker URI — use Browse so the file is copied into app storage."
+                                t("modelEditor.pathPickerUri")
                             } else {
-                                "Picked files are copied into app storage; typed paths must be absolute."
+                                t("modelEditor.pathNote")
                             }
                         )
                     },
@@ -213,7 +215,7 @@ fun ModelEditorScreen(
                     shape = RoundedCornerShape(16.dp),
                     trailingIcon = {
                         IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
-                            Icon(Icons.Rounded.FolderOpen, contentDescription = "Browse files")
+                            Icon(Icons.Rounded.FolderOpen, contentDescription = t("modelEditor.browse"))
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -235,11 +237,11 @@ fun ModelEditorScreen(
                                     )
                                 }
                             }
-                        vm.notify("Enable \"Allow access to manage all files\", then test again.")
+                        vm.notify(com.personalai.app.domain.L10n.t("modelEditor.allFilesHint"))
                     }) {
                         Icon(Icons.Rounded.FolderOpen, null, Modifier.height(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Grant storage access (for /storage/emulated/0 paths)")
+                        Text(t("modelEditor.grantStorage"))
                     }
                 }
             } else {
@@ -249,9 +251,9 @@ fun ModelEditorScreen(
                     label = {
                         Text(
                             when (source) {
-                                ModelSource.ANTHROPIC -> "Base URL (https://api.anthropic.com)"
-                                ModelSource.GEMINI -> "Base URL (https://generativelanguage.googleapis.com)"
-                                else -> "Base URL (…/v1)"
+                                ModelSource.ANTHROPIC -> t("modelEditor.baseUrlAnthropic")
+                                ModelSource.GEMINI -> t("modelEditor.baseUrlGemini")
+                                else -> t("modelEditor.baseUrlGeneric")
                             }
                         )
                     },
@@ -262,7 +264,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = remoteModelName,
                     onValueChange = { remoteModelName = it },
-                    label = { Text("Model name at the provider") },
+                    label = { Text(t("modelEditor.remoteModelName")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -270,10 +272,9 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
-                    label = { Text("API key") },
+                    label = { Text(t("modelEditor.apiKey")) },
                     supportingText = {
-                        Text("Stored on this device only and sent only to this provider. " +
-                            "Keystore-backed storage is planned hardening.")
+                        Text(t("modelEditor.apiKeyNote"))
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -285,7 +286,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = contextSize,
                     onValueChange = { contextSize = it.filter(Char::isDigit).take(5) },
-                    label = { Text("Context Size") },
+                    label = { Text(t("modelEditor.contextSize")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
@@ -293,15 +294,15 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = historyTurns,
                     onValueChange = { historyTurns = it.filter(Char::isDigit).take(2) },
-                    label = { Text("History turns") },
-                    supportingText = { Text("How much chat to send as context.") },
+                    label = { Text(t("modelEditor.historyTurns")) },
+                    supportingText = { Text(t("modelEditor.historyTurnsHint")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "GPU Layer",
+                        t("modelEditor.gpuLayer"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -322,7 +323,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = temperature,
                     onValueChange = { temperature = it },
-                    label = { Text("Temp") },
+                    label = { Text(t("modelEditor.temp")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
@@ -330,7 +331,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = topK,
                     onValueChange = { topK = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Top K") },
+                    label = { Text(t("modelEditor.topK")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
@@ -338,39 +339,38 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = topP,
                     onValueChange = { topP = it },
-                    label = { Text("Top P") },
+                    label = { Text(t("modelEditor.topP")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            SectionHeader("Capabilities")
+            SectionHeader(t("modelEditor.capabilities"))
             Text(
-                "These switches drive the chat UI: attach/mic/image buttons appear " +
-                    "only when the linked model supports them.",
+                t("modelEditor.capabilitiesNote"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            CapabilitySwitch("Vision input (Ask Image)", caps.visionInput) {
+            CapabilitySwitch(t("modelEditor.cap.vision"), caps.visionInput) {
                 caps = caps.copy(visionInput = it)
             }
-            CapabilitySwitch("Image generation", caps.imageGeneration) {
+            CapabilitySwitch(t("modelEditor.cap.imageGeneration"), caps.imageGeneration) {
                 caps = caps.copy(imageGeneration = it)
             }
-            CapabilitySwitch("Speech input (model audio)", caps.speechInput) {
+            CapabilitySwitch(t("modelEditor.cap.speechInput"), caps.speechInput) {
                 caps = caps.copy(speechInput = it)
             }
-            CapabilitySwitch("Speech output (TTS)", caps.speechOutput) {
+            CapabilitySwitch(t("modelEditor.cap.speechOutput"), caps.speechOutput) {
                 caps = caps.copy(speechOutput = it)
             }
-            CapabilitySwitch("File uploads", caps.fileUpload) {
+            CapabilitySwitch(t("modelEditor.cap.fileUpload"), caps.fileUpload) {
                 caps = caps.copy(fileUpload = it)
             }
-            CapabilitySwitch("Web access", caps.webAccess) {
+            CapabilitySwitch(t("modelEditor.cap.webAccess"), caps.webAccess) {
                 caps = caps.copy(webAccess = it)
             }
-            CapabilitySwitch("Tools / function calling", caps.tools) {
+            CapabilitySwitch(t("modelEditor.cap.tools"), caps.tools) {
                 caps = caps.copy(tools = it)
             }
 
@@ -380,18 +380,19 @@ fun ModelEditorScreen(
                     testStatus = null
                     val model = buildModel()
                     if (model.name.isBlank()) {
-                        vm.notify("Give the model a name first.")
+                        vm.notify(com.personalai.app.domain.L10n.t("modelEditor.nameRequired"))
                         testing = false
                         return@Button
                     }
                     vm.testModel(model) { result ->
                         testing = false
+                        testOk = result is AppResult.Ok
                         testStatus = when (result) {
                             is AppResult.Ok ->
                                 if (model.source == ModelSource.LOCAL) {
-                                    "Model is ready to use" + (vm.activeBackend()?.let { " · $it" } ?: "")
+                                    t("modelEditor.ready") + (vm.activeBackend()?.let { " · $it" } ?: "")
                                 } else {
-                                    "Configuration is valid"
+                                    t("modelEditor.configValid")
                                 }
                             is AppResult.Err -> (result as AppResult.Err).error.userMessage
                         }
@@ -412,16 +413,15 @@ fun ModelEditorScreen(
                 } else {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Test Model")
+                    Text(t("modelEditor.testModel"))
                 }
             }
             testStatus?.let { status ->
-                val ok = status.startsWith("Model is ready") || status.startsWith("Configuration")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                        if (testOk) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
                         contentDescription = null,
-                        tint = if (ok) androidx.compose.ui.graphics.Color(0xFF66BB6A)
+                        tint = if (testOk) androidx.compose.ui.graphics.Color(0xFF66BB6A)
                         else MaterialTheme.colorScheme.error,
                         modifier = Modifier.height(18.dp),
                     )

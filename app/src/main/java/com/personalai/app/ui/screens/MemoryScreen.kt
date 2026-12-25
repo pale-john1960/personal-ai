@@ -46,6 +46,7 @@ import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.EmptyState
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.SectionHeader
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 
 /** AI Memory — user-controlled saved memories per persona (global when no
@@ -79,10 +80,10 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("common.back"))
                 }
                 Text(
-                    text = "AI Memory",
+                    text = t("memory.title"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -94,10 +95,10 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                                 "\"personaId\": ${it.personaId ?: "null"}}"
                         }
                         clipboard.setText(AnnotatedString(json))
-                        vm.notify("Memories copied as JSON — ready to save or share.")
+                        vm.notify(com.personalai.app.domain.L10n.t("memory.exported"))
                     },
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Export memories")
+                    Icon(Icons.Rounded.Share, contentDescription = t("memory.export"))
                 }
             }
         }
@@ -121,13 +122,13 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = if (settings.memoryEnabled) "Memory is enabled"
-                            else "Memory is off",
+                            text = if (settings.memoryEnabled) t("memory.enabled")
+                            else t("memory.off"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Your AI remembers important details about you for more personal chats.",
+                            text = t("memory.explainer"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -143,16 +144,15 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
 
         item {
-            SectionHeader("Saved Memories · ${filtered.size} items")
+            SectionHeader(t("memory.savedCount", filtered.size))
         }
 
         if (filtered.isEmpty()) {
             item {
                 EmptyState(
                     icon = Icons.Rounded.Psychology,
-                    title = "No memories yet",
-                    subtitle = "Add short facts you want your AI to remember — " +
-                        "favourite things, preferences, context.",
+                    title = t("memory.empty"),
+                    subtitle = t("memory.emptySubtitle"),
                 )
             }
         } else {
@@ -174,8 +174,9 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                         )
                         Text(
                             text = memory.personaId?.let { id ->
-                                personas.firstOrNull { it.id == id }?.name ?: "persona"
-                            } ?: "global",
+                                personas.firstOrNull { it.id == id }?.name
+                                    ?: t("memory.scope.persona")
+                            } ?: t("memory.scope.global"),
                             style = MaterialTheme.typography.labelSmall,
                             color = spec.gold.copy(alpha = 0.85f),
                             modifier = Modifier.padding(horizontal = 8.dp),
@@ -183,7 +184,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                         IconButton(onClick = { vm.deleteMemory(memory) }) {
                             Icon(
                                 Icons.Rounded.Delete,
-                                contentDescription = "Delete memory",
+                                contentDescription = t("memory.delete"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -198,7 +199,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                     OutlinedTextField(
                         value = newMemory,
                         onValueChange = { newMemory = it },
-                        placeholder = { Text("e.g. You like cats and fantasy stories.") },
+                        placeholder = { Text(t("memory.inputHint")) },
                         singleLine = true,
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.weight(1f),
@@ -219,7 +220,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
                             Text(
-                                "Add Memory",
+                                t("memory.add"),
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 style = MaterialTheme.typography.labelLarge,
                             )
@@ -233,7 +234,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                     }) {
                         Icon(Icons.Rounded.RestartAlt, null, Modifier.height(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Reset Memory")
+                        Text(t("memory.reset"))
                     }
                 }
             }

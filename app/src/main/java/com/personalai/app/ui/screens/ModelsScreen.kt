@@ -45,6 +45,7 @@ import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.EmptyState
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.StatusDot
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 
 /** Model Manager — every configured brain: local files, API providers.
@@ -77,25 +78,24 @@ fun ModelsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("common.back"))
             }
             Text(
-                text = "Model Manager",
+                text = t("models.title"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onDownloadModel) {
-                Icon(Icons.Rounded.CloudDownload, contentDescription = "Download a model", tint = spec.gold)
+                Icon(Icons.Rounded.CloudDownload, contentDescription = t("models.downloadModel"), tint = spec.gold)
             }
             IconButton(onClick = onAddModel) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add model manually", tint = spec.gold)
+                Icon(Icons.Rounded.Add, contentDescription = t("models.addModel"), tint = spec.gold)
             }
         }
 
         Text(
-            text = "Models are supplied by you and governed by their own licenses — " +
-                "check the model's license before importing. Never bundled with this app.",
+            text = t("models.licenseNote"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -104,20 +104,19 @@ fun ModelsScreen(
         if (models.isEmpty()) {
             EmptyState(
                 icon = Icons.Rounded.Memory,
-                title = "No models yet",
-                subtitle = "Download a real on-device model (works fully offline) or " +
-                    "add an API provider — or keep chatting with the demo engine.",
+                title = t("models.empty"),
+                subtitle = t("models.emptySubtitle"),
             )
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onDownloadModel, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.CloudDownload, null, Modifier.height(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Download a starter model")
+                    Text(t("models.downloadStarter"))
                 }
                 OutlinedButton(onClick = onAddModel, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Add, null, Modifier.height(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Add a model or API manually")
+                    Text(t("models.addManually"))
                 }
             }
         } else {
@@ -152,10 +151,10 @@ fun ModelsScreen(
     deleteTarget?.let { model ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete ${model.name}?") },
+            title = { Text(t("models.deleteTitle", model.name)) },
             text = {
                 Column {
-                    Text("The model config is removed from Model Manager.")
+                    Text(t("models.deleteConfigText"))
                     if (model.localPath != null) {
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +162,7 @@ fun ModelsScreen(
                                 checked = deleteFileToo,
                                 onCheckedChange = { deleteFileToo = it },
                             )
-                            Text("Also delete the model file from storage")
+                            Text(t("models.deleteFileToo"))
                         }
                     }
                 }
@@ -174,10 +173,10 @@ fun ModelsScreen(
                     if (loadedName == model.name) loadedName = null
                     deleteFileToo = false
                     deleteTarget = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(t("common.delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteTarget = null }) { Text(t("common.cancel")) }
             },
         )
     }
@@ -218,27 +217,27 @@ private fun ModelRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (loaded) StatusDot("Loaded")
+                if (loaded) StatusDot(t("models.loaded"))
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (model.source == ModelSource.LOCAL) {
                     if (loaded) {
-                        TextButton(onClick = onUnload) { Text("Unload") }
+                        TextButton(onClick = onUnload) { Text(t("models.unload")) }
                     } else {
                         TextButton(onClick = onLoad) {
                             Icon(Icons.Rounded.PlayArrow, null, Modifier.height(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Load")
+                            Text(t("models.load"))
                         }
                     }
                 }
                 TextButton(onClick = onEdit) {
                     Icon(Icons.Rounded.Edit, null, Modifier.height(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Edit")
+                    Text(t("common.edit"))
                 }
-                TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDelete) { Text(t("common.delete"), color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = capabilitySummary(model),
@@ -251,22 +250,23 @@ private fun ModelRow(
 }
 
 private fun sourceLabel(source: ModelSource): String = when (source) {
-    ModelSource.LOCAL -> "Local"
-    ModelSource.OPENAI_COMPATIBLE -> "OpenAI-compatible"
-    ModelSource.ANTHROPIC -> "Anthropic"
-    ModelSource.GEMINI -> "Gemini"
-    ModelSource.OTHER_API -> "Other API"
+    ModelSource.LOCAL -> com.personalai.app.domain.L10n.t("models.source.local")
+    ModelSource.OPENAI_COMPATIBLE -> com.personalai.app.domain.L10n.t("models.source.openaiCompatible")
+    ModelSource.ANTHROPIC -> com.personalai.app.domain.L10n.t("models.source.anthropic")
+    ModelSource.GEMINI -> com.personalai.app.domain.L10n.t("models.source.gemini")
+    ModelSource.OTHER_API -> com.personalai.app.domain.L10n.t("models.source.otherApi")
 }
 
 private fun capabilitySummary(model: AiModel): String {
+    val L = com.personalai.app.domain.L10n
     val caps = model.capabilities
     val parts = mutableListOf<String>()
-    if (caps.visionInput) parts += "vision"
-    if (caps.imageGeneration) parts += "img-gen"
-    if (caps.speechInput) parts += "speech-in"
-    if (caps.speechOutput) parts += "speech-out"
-    if (caps.fileUpload) parts += "files"
-    if (caps.webAccess) parts += "web"
-    if (caps.tools) parts += "tools"
-    return if (parts.isEmpty()) "text only" else parts.joinToString(" · ")
+    if (caps.visionInput) parts += L.t("models.cap.vision")
+    if (caps.imageGeneration) parts += L.t("models.cap.imageGeneration")
+    if (caps.speechInput) parts += L.t("models.cap.speechInput")
+    if (caps.speechOutput) parts += L.t("models.cap.speechOutput")
+    if (caps.fileUpload) parts += L.t("models.cap.fileUpload")
+    if (caps.webAccess) parts += L.t("models.cap.webAccess")
+    if (caps.tools) parts += L.t("models.cap.tools")
+    return if (parts.isEmpty()) L.t("models.cap.textOnly") else parts.joinToString(" · ")
 }

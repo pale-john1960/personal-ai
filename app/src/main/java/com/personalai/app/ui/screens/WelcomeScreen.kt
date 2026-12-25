@@ -66,10 +66,10 @@ fun WelcomeScreen(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.55f),
+                        0f to Color.Black.copy(alpha = 0.65f),
                         0.35f to Color.Transparent,
                         0.75f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.75f),
+                        1f to Color.Black.copy(alpha = 0.82f),
                     )
                 )
         )

@@ -63,6 +63,7 @@ import com.personalai.app.domain.Chat
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.EmptyState
 import com.personalai.app.ui.components.PersonaAvatar
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 import com.personalai.app.util.formatChatTime
 
@@ -113,19 +114,19 @@ fun ChatsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Chats",
+                        text = t("chats.title"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Rounded.Menu, contentDescription = "Menu")
+                        Icon(Icons.Rounded.Menu, contentDescription = t("common.menu"))
                     }
                 }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search chats…") },
+                    placeholder = { Text(t("chats.searchHint")) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
@@ -147,7 +148,11 @@ fun ChatsScreen(
                     },
                     divider = {},
                 ) {
-                    listOf("All", "Favorites", "Pinned").forEachIndexed { index, label ->
+                    listOf(
+                        t("chats.tabAll"),
+                        t("chats.tabFavorites"),
+                        t("chats.tabPinned"),
+                    ).forEachIndexed { index, label ->
                         Tab(
                             selected = tab == index,
                             onClick = { tab = index },
@@ -170,7 +175,7 @@ fun ChatsScreen(
                     selected = true,
                     onClick = {},
                     icon = { Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null) },
-                    label = { Text("Chats") },
+                    label = { Text(t("chats.title")) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = spec.gold,
                         selectedTextColor = spec.gold,
@@ -180,7 +185,7 @@ fun ChatsScreen(
                     selected = false,
                     onClick = onExplore,
                     icon = { Icon(Icons.Rounded.Explore, contentDescription = null) },
-                    label = { Text("Explore") },
+                    label = { Text(t("nav.explore")) },
                 )
                 NavigationBarItem(
                     selected = false,
@@ -192,7 +197,7 @@ fun ChatsScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(52.dp),
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "New chat")
+                            Icon(Icons.Rounded.Add, contentDescription = t("nav.newChat"))
                         }
                     },
                     label = { Text("") },
@@ -201,13 +206,13 @@ fun ChatsScreen(
                     selected = false,
                     onClick = onMemory,
                     icon = { Icon(Icons.Rounded.Psychology, contentDescription = null) },
-                    label = { Text("Memories") },
+                    label = { Text(t("nav.memories")) },
                 )
                 NavigationBarItem(
                     selected = false,
                     onClick = onSettings,
                     icon = { Icon(Icons.Rounded.Person, contentDescription = null) },
-                    label = { Text("Profile") },
+                    label = { Text(t("nav.profile")) },
                 )
             }
         },
@@ -216,8 +221,8 @@ fun ChatsScreen(
             Box(Modifier.fillMaxSize().padding(padding)) {
                 EmptyState(
                     icon = Icons.AutoMirrored.Rounded.Chat,
-                    title = "No chats yet",
-                    subtitle = "Pick a companion or a scenario from Explore to start chatting.",
+                    title = t("chats.empty"),
+                    subtitle = t("chats.emptySubtitle"),
                 )
             }
         } else {
@@ -267,7 +272,7 @@ private fun ChatRow(
     Box {
         androidx.compose.material3.Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
@@ -299,7 +304,7 @@ private fun ChatRow(
                         Spacer(Modifier.width(6.dp))
                         Icon(
                             Icons.Rounded.PushPin,
-                            contentDescription = "Pinned",
+                            contentDescription = t("chats.pinned"),
                             modifier = Modifier.size(12.dp),
                             tint = spec.gold,
                         )
@@ -307,8 +312,8 @@ private fun ChatRow(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (hidePreview) "••••••••••••"
-                    else chat.lastMessagePreview.ifBlank { "Tap to continue the conversation" },
+                    text = if (hidePreview) t("chats.privacyPreview")
+                    else chat.lastMessagePreview.ifBlank { t("chats.tapToContinue") },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -325,21 +330,21 @@ private fun ChatRow(
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
-                text = { Text(if (chat.pinned) "Unpin" else "Pin") },
+                text = { Text(if (chat.pinned) t("chats.unpin") else t("chats.pin")) },
                 onClick = {
                     menu = false
                     onTogglePin()
                 },
             )
             DropdownMenuItem(
-                text = { Text(if (chat.favorite) "Remove from favorites" else "Add to favorites") },
+                text = { Text(if (chat.favorite) t("chats.removeFavorite") else t("chats.addFavorite")) },
                 onClick = {
                     menu = false
                     onToggleFavorite()
                 },
             )
             DropdownMenuItem(
-                text = { Text("Delete chat", color = MaterialTheme.colorScheme.error) },
+                text = { Text(t("chats.deleteChat"), color = MaterialTheme.colorScheme.error) },
                 onClick = {
                     menu = false
                     deleteConfirm = true
@@ -349,16 +354,16 @@ private fun ChatRow(
         if (deleteConfirm) {
             AlertDialog(
                 onDismissRequest = { deleteConfirm = false },
-                title = { Text("Delete this chat?") },
-                text = { Text("Its messages will be removed. This can't be undone.") },
+                title = { Text(t("chats.deleteTitle")) },
+                text = { Text(t("chats.deleteText")) },
                 confirmButton = {
                     androidx.compose.material3.TextButton(onClick = {
                         deleteConfirm = false
                         onDelete()
-                    }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    }) { Text(t("common.delete"), color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { deleteConfirm = false }) { Text("Cancel") }
+                    androidx.compose.material3.TextButton(onClick = { deleteConfirm = false }) { Text(t("common.cancel")) }
                 },
             )
         }

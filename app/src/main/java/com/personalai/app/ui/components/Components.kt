@@ -30,12 +30,13 @@ import com.personalai.app.ui.i18n.t
 
 /** Semi-transparent rounded card — the "glassmorphism" surface used across
  *  the reference design. Content sits on [MaterialTheme.colorScheme.surface]
- *  with a slight translucency so artwork behind it shows through. */
+ *  with a slight translucency so artwork behind it shows through.
+ *  Alpha is high (0.96) so text stays comfortably readable on every theme. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Int = 20,
-    alpha: Float = 0.9f,
+    alpha: Float = 0.96f,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -114,14 +115,14 @@ fun TraitChip(
     if (onClick != null) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
             onClick = onClick,
             content = content,
         )
     } else {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
             content = content,
         )
     }
@@ -180,7 +181,9 @@ fun EmptyState(
     }
 }
 
-/** Faint theme artwork behind content (chat screen ambience). */
+/** Faint theme artwork behind content (chat screen ambience). Kept subtle
+ *  by design; message bubbles and the composer sit on near-opaque surfaces
+ *  so readability never depends on the artwork underneath. */
 @Composable
 fun FaintArtworkBackground(asset: String?, modifier: Modifier = Modifier) {
     if (asset == null) return
@@ -195,7 +198,7 @@ fun FaintArtworkBackground(asset: String?, modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.15f))
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.4f))
         )
     }
 }

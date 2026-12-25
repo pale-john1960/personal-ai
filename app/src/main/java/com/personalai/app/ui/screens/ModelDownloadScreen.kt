@@ -45,6 +45,7 @@ import com.personalai.app.engine.ModelCatalog
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.SectionHeader
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 
 /** Get a real model — the built-in downloader (resume + progress) for
@@ -81,19 +82,17 @@ fun ModelDownloadScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("common.back"))
                 }
                 Text(
-                    text = "Get a Model",
+                    text = t("modelDownload.title"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
             }
             Text(
-                text = "Real on-device AI — download a verified LiteRT-LM model " +
-                    "(runs fully offline once loaded) or import your own .litertlm file. " +
-                    "Models come from Hugging Face under their own licenses.",
+                text = t("modelDownload.intro"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -110,14 +109,14 @@ fun ModelDownloadScreen(
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (importProgress != null) "Importing… $importProgress%"
-                        else "Import a model file (.litertlm)"
+                        if (importProgress != null) t("modelDownload.importing", importProgress ?: 0)
+                        else t("modelDownload.importButton")
                     )
                 }
             }
         }
 
-        item { SectionHeader("Starter models · verified downloads", icon = Icons.Rounded.CloudDownload) }
+        item { SectionHeader(t("modelDownload.section"), icon = Icons.Rounded.CloudDownload) }
 
         items(ModelCatalog.MODELS, key = { it.id }) { model ->
             val state = downloads[model.id]
@@ -179,16 +178,16 @@ private fun CatalogRow(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            " Ready",
+                            t("modelDownload.ready"),
                             style = MaterialTheme.typography.labelMedium,
                             color = androidx.compose.ui.graphics.Color(0xFF66BB6A),
                         )
                     }
                     statePercent in 1..99 -> IconButton(onClick = onPause) {
-                        Icon(Icons.Rounded.Pause, contentDescription = "Pause download")
+                        Icon(Icons.Rounded.Pause, contentDescription = t("modelDownload.pause"))
                     }
                     else -> Button(onClick = onDownload) {
-                        Text("Download")
+                        Text(t("modelDownload.download"))
                     }
                 }
             }
@@ -210,13 +209,13 @@ private fun CatalogRow(
             } else if (error != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onDownload) { Text("Resume") }
+                TextButton(onClick = onDownload) { Text(t("modelDownload.resume")) }
             }
 
             if (registered) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Registered in Model Manager — link it to a persona from any AI Profile.",
+                    text = t("modelDownload.registered"),
                     style = MaterialTheme.typography.labelSmall,
                     color = spec.gold.copy(alpha = 0.85f),
                 )

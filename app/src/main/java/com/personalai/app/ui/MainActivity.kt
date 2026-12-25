@@ -60,6 +60,7 @@ import com.personalai.app.ui.screens.PersonaEditorScreen
 import com.personalai.app.ui.screens.SettingsScreen
 import com.personalai.app.ui.screens.WelcomeScreen
 import com.personalai.app.ui.components.ArtworkImage
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 import com.personalai.app.ui.theme.PersonalAiTheme
 import kotlinx.coroutines.launch
@@ -136,6 +137,14 @@ private fun AppRoot(vm: AppViewModel) {
     val settings by vm.settings.collectAsState()
     val spec = LocalThemeSpec.current
 
+    // The selected language, provided to the whole tree once — every t()
+    // call below reads it, so switching language in Settings recomposes the
+    // entire interface immediately (was missing: t() always fell back to
+    // English because this provider was never installed).
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.personalai.app.ui.i18n.LocalAppLanguage provides
+            com.personalai.app.domain.Languages.byTag(settings.languageTag),
+    ) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -155,16 +164,17 @@ private fun AppRoot(vm: AppViewModel) {
                     .alpha(0.85f),
             )
             // Adaptive scrim: artwork stays visible but every theme's text
-            // (light or dark scheme) stays readable on top of it.
+            // (light or dark scheme) stays readable on top of it. Kept high
+            // (0.95 at top/bottom, 0.88 mid) so labels never wash out.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
                             listOf(
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.66f),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
                             )
                         )
                     ),
@@ -294,6 +304,7 @@ private fun AppRoot(vm: AppViewModel) {
             }
         }
     }
+    } // CompositionLocalProvider(LocalAppLanguage …)
 }
 
 @Composable
@@ -327,18 +338,18 @@ private fun AppDrawerContent(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            com.personalai.app.ui.components.StatusDot(text = "Online")
+            com.personalai.app.ui.components.StatusDot(text = t("common.online"))
         }
         androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
     }
 
     val entries = listOf(
-        DrawerEntry("New Chat", Icons.Rounded.Add, Routes.EXPLORE),
-        DrawerEntry("My Companions", Icons.Rounded.Pets, Routes.EXPLORE),
-        DrawerEntry("Model Manager", Icons.Rounded.Memory, Routes.MODELS),
-        DrawerEntry("Memory", Icons.Rounded.Psychology, Routes.MEMORY),
-        DrawerEntry("Settings", Icons.Rounded.Settings, Routes.SETTINGS),
-        DrawerEntry("About", Icons.Rounded.Info, Routes.ABOUT),
+        DrawerEntry(t("nav.newChat"), Icons.Rounded.Add, Routes.EXPLORE),
+        DrawerEntry(t("nav.companions"), Icons.Rounded.Pets, Routes.EXPLORE),
+        DrawerEntry(t("nav.modelManager"), Icons.Rounded.Memory, Routes.MODELS),
+        DrawerEntry(t("nav.memory"), Icons.Rounded.Psychology, Routes.MEMORY),
+        DrawerEntry(t("common.settings"), Icons.Rounded.Settings, Routes.SETTINGS),
+        DrawerEntry(t("common.about"), Icons.Rounded.Info, Routes.ABOUT),
     )
     entries.forEach { entry ->
         NavigationDrawerItem(
@@ -356,12 +367,12 @@ private fun AppDrawerContent(
         onClick = {
             close()
             vm.notify(
-                "Import/Export arrives in a later phase — memories export lives on the Memory screen."
+                com.personalai.app.domain.L10n.t("nav.importExportHint")
             )
         },
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Icon(Icons.Rounded.IosShare, contentDescription = null)
-        Text("Import / Export", modifier = Modifier.padding(start = 12.dp))
+        Text(t("nav.importExport"), modifier = Modifier.padding(start = 12.dp))
     }
 }

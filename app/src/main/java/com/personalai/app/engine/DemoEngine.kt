@@ -2,6 +2,7 @@ package com.personalai.app.engine
 
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppResult
+import com.personalai.app.domain.L10n
 import com.personalai.app.domain.ModelCapabilities
 import com.personalai.app.domain.Scenario
 import kotlinx.coroutines.delay
@@ -41,7 +42,9 @@ class DemoEngine : InferenceEngine {
     override suspend fun generateImage(model: AiModel?, prompt: String): AppResult<String> {
         val promptTrimmed = prompt.trim()
         if (promptTrimmed.isEmpty()) {
-            return AppResult.Err(com.personalai.app.domain.AppError.Validation("Describe the image you want first."))
+            return AppResult.Err(
+                com.personalai.app.domain.AppError.Validation(L10n.t("engine.imagePromptFirst"))
+            )
         }
         val art = listOf(
             "story_forest_bridge.webp",
@@ -78,11 +81,7 @@ class DemoEngine : InferenceEngine {
 
     internal fun replyFor(request: GenerateRequest): Reply {
         if (request.imagePaths.isNotEmpty()) {
-            return Reply(
-                "I can see you attached an image. The demo engine can't actually view " +
-                    "pictures — link a vision model (like Gemma 4 E2B/E4B from Get a Model) " +
-                    "and I'll really see it."
-            )
+            return Reply(L10n.t("demo.visionNotice"))
         }
         val input = request.userText.trim()
         return when (request.scenarioId) {
@@ -93,52 +92,24 @@ class DemoEngine : InferenceEngine {
         }
     }
 
-    private fun generalReply(input: String): Reply = Reply(
-        "Here's how I'd approach \"${input.take(80)}\": start with the core idea, " +
-            "break it into small steps, and check each one as you go. " +
-            "(This is the demo engine — link a real model in Model Manager and this " +
-            "persona will answer with it; everything else stays the same.)"
-    )
+    private fun generalReply(input: String): Reply =
+        Reply(L10n.t("demo.general", input.take(80)))
 
     private fun companionReply(request: GenerateRequest, input: String): Reply {
         val turns = request.history.count { !it.isUser }
         return when (turns % 3) {
-            0 -> Reply(
-                "Thank you for sharing that with me. I'm here, and I'm listening — " +
-                    "tell me a little more about \"${input.take(60)}\" and how it made you feel."
-            )
-            1 -> Reply(
-                "That makes a lot of sense. It sounds like it mattered to you — and it's okay " +
-                    "to feel whatever you're feeling about it. I'm curious: what would feel " +
-                    "like a good next step for you?"
-            )
-            else -> Reply(
-                "I really enjoy talking with you. Whatever else is going on today, " +
-                    "I hope you remember that you're allowed to take things one moment at a time."
-            )
+            0 -> Reply(L10n.t("demo.companion1", input.take(60)))
+            1 -> Reply(L10n.t("demo.companion2"))
+            else -> Reply(L10n.t("demo.companion3"))
         }
     }
 
     private fun storyReply(request: GenerateRequest): Reply {
         val turns = request.history.count { !it.isUser }
         return when (turns % 3) {
-            0 -> Reply(
-                "The mapmaker turned the small brass handle — and the door in the oak " +
-                    "opened onto a staircase spiralling down into warm, golden light, " +
-                    "with the faint sound of a river far below. She took a breath, " +
-                    "lifted her lantern, and stepped inside…",
-                imageAsset = "story_forest_bridge.webp",
-            )
-            1 -> Reply(
-                "Halfway down, the staircase ended at a landing where fireflies drifted " +
-                    "like slow sparks. On the wall, someone had carved a single sentence: " +
-                    "\"Every map is a promise.\" Below it, two paths led on into the dark…"
-            )
-            else -> Reply(
-                "She chose the left-hand path, and the walls began to shine with thin " +
-                    "veins of silver — an old map, drawn in the stone itself, marking " +
-                    "every place the river had ever been. Somewhere ahead, water was singing."
-            )
+            0 -> Reply(L10n.t("demo.story1"), imageAsset = "story_forest_bridge.webp")
+            1 -> Reply(L10n.t("demo.story2"))
+            else -> Reply(L10n.t("demo.story3"))
         }
     }
 
@@ -146,33 +117,27 @@ class DemoEngine : InferenceEngine {
         val step = request.history.count { !it.isUser }
         return when (step % 3) {
             0 -> Reply(
-                "You pocket the brass key. The wheel creaks as the airship banks gently " +
-                    "toward a lighthouse floating among the clouds, its lamp blinking in " +
-                    "a slow, deliberate pattern — almost like a signal.",
+                L10n.t("demo.game1"),
                 choices = listOf(
-                    "Steer toward the lighthouse",
-                    "Search the captain's cabin",
-                    "Climb the mast to look around",
+                    L10n.t("demo.game1.choice1"),
+                    L10n.t("demo.game1.choice2"),
+                    L10n.t("demo.game1.choice3"),
                 ),
             )
             1 -> Reply(
-                "The wind picks up, carrying the smell of rain. Below the clouds you glimpse " +
-                    "dark water and the pale shapes of sails. A gull lands on the rail, " +
-                    "watches you with one bright eye, and drops a tiny rolled-up chart.",
+                L10n.t("demo.game2"),
                 choices = listOf(
-                    "Unroll the chart",
-                    "Offer the gull a biscuit",
-                    "Ring the ship's bell",
+                    L10n.t("demo.game2.choice1"),
+                    L10n.t("demo.game2.choice2"),
+                    L10n.t("demo.game2.choice3"),
                 ),
             )
             else -> Reply(
-                "Your action — \"${input.take(50)}\" — sends the airship humming through " +
-                    "the silver clouds. Ahead, the sky opens like the first page of a " +
-                    "brand-new book, and far below, a city of lanterns is waking up.",
+                L10n.t("demo.game3", input.take(50)),
                 choices = listOf(
-                    "Descend toward the lantern city",
-                    "Follow the chart's red line",
-                    "Rest until dawn",
+                    L10n.t("demo.game3.choice1"),
+                    L10n.t("demo.game3.choice2"),
+                    L10n.t("demo.game3.choice3"),
                 ),
             )
         }

@@ -3,6 +3,7 @@ package com.personalai.app.engine
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppError
 import com.personalai.app.domain.AppResult
+import com.personalai.app.domain.L10n
 import com.personalai.app.domain.ModelCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -37,13 +38,13 @@ class AnthropicEngine : InferenceEngine {
     override suspend fun load(model: AiModel?): AppResult<Unit> {
         val m = model ?: return AppResult.Err(AppError.EngineNotReady())
         if (m.baseUrl.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This Anthropic model has no base URL yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.Validation(L10n.t("engine.noBaseUrl")))
         }
         if (m.remoteModelName.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This Anthropic model has no model name yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.Validation(L10n.t("engine.noModelName")))
         }
         if (m.apiKey.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This Anthropic model has no API key yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.Validation(L10n.t("engine.noApiKey")))
         }
         return AppResult.Ok(Unit)
     }
@@ -51,7 +52,7 @@ class AnthropicEngine : InferenceEngine {
     override fun generate(request: GenerateRequest): Flow<GenerateChunk> = flow {
         val model = request.model
         if (model == null) {
-            emit(GenerateChunk.Error("This persona isn't linked to an Anthropic model yet."))
+            emit(GenerateChunk.Error(L10n.t("engine.personaNotLinked")))
             emit(GenerateChunk.Done)
             return@flow
         }
@@ -124,8 +125,8 @@ class AnthropicEngine : InferenceEngine {
                         }
                         "error" -> {
                             val message = event.optJSONObject("error")?.optString("message")
-                                ?: "The provider reported a streaming error."
-                            emit(GenerateChunk.Error("Anthropic error: $message"))
+                                ?: L10n.t("engine.streamError")
+                            emit(GenerateChunk.Error(L10n.t("engine.streamErrorDetail", message)))
                         }
                         "message_stop" -> return@use
                     }
@@ -133,7 +134,7 @@ class AnthropicEngine : InferenceEngine {
             }
             finishReply(request, full.toString())
         } catch (e: Exception) {
-            emit(GenerateChunk.Error("Anthropic request failed: ${e.message ?: e.javaClass.simpleName}"))
+            emit(GenerateChunk.Error(L10n.t("engine.requestFailed", e.message ?: e.javaClass.simpleName)))
             emit(GenerateChunk.Done)
         } finally {
             connection?.disconnect()

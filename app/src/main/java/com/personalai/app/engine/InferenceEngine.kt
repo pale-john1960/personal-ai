@@ -63,7 +63,11 @@ interface InferenceEngine {
      *  artwork name or an absolute file path. Engines without image support
      *  return an explicit [AppError.Unsupported] — never a fake success. */
     suspend fun generateImage(model: AiModel?, prompt: String): AppResult<String> =
-        AppResult.Err(com.personalai.app.domain.AppError.Unsupported("Image generation"))
+        AppResult.Err(
+            com.personalai.app.domain.AppError.Unsupported(
+                com.personalai.app.domain.L10n.t("feature.imageGeneration")
+            )
+        )
 
     suspend fun unload()
 }

@@ -2,6 +2,7 @@ package com.personalai.app.engine
 
 import com.personalai.app.domain.AppError
 import com.personalai.app.domain.AppResult
+import com.personalai.app.domain.L10n
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -27,7 +28,7 @@ object WebSearchService {
         withContext(Dispatchers.IO) {
             val trimmed = query.trim()
             if (trimmed.isEmpty()) {
-                return@withContext AppResult.Err(AppError.Validation("Type something to search for first."))
+                return@withContext AppResult.Err(AppError.Validation(L10n.t("search.typeFirst")))
             }
             runCatching {
                 val endpoint = "https://html.duckduckgo.com/html/?q=" +
@@ -50,10 +51,10 @@ object WebSearchService {
                 parse(html, limit)
             }.fold(
                 onSuccess = { results ->
-                    if (results.isEmpty()) AppResult.Err(AppError.Network("no results"))
+                    if (results.isEmpty()) AppResult.Err(AppError.Network(L10n.t("engine.noResultsDetail")))
                     else AppResult.Ok(results)
                 },
-                onFailure = { AppResult.Err(AppError.Network(it.message ?: "search failed")) },
+                onFailure = { AppResult.Err(AppError.Network(it.message ?: L10n.t("engine.searchFailed"))) },
             )
         }
 

@@ -1,37 +1,53 @@
 package com.personalai.app.domain
 
-/** Single error model for the whole app. Repositories and engines return
- *  [AppResult] instead of throwing across the UI boundary; ViewModels turn
- *  errors into snackbars or in-chat error bubbles with a Retry action. */
-sealed class AppError(val userMessage: String) {
+/**
+ * Single error model for the whole app. Repositories and engines return
+ * [AppResult] instead of throwing across the UI boundary; ViewModels turn
+ * errors into snackbars or in-chat error bubbles with a Retry action.
+ *
+ * Errors carry an i18n KEY (plus optional placeholder args) resolved through
+ * [L10n] at DISPLAY time — the user sees the message in the app language.
+ * [AppError.Validation] carries an already-translated string (call sites use
+ * L10n.t themselves) and passes it through untouched.
+ */
+sealed class AppError protected constructor(
+    private val key: String? = null,
+    private val args: List<Any?> = emptyList(),
+    private val raw: String? = null,
+) {
+    /** Localized user-facing message — resolves in the app's language. */
+    val userMessage: String
+        get() = raw ?: L10n.t(key.orEmpty(), args)
+
     class ModelNotFound(path: String) :
-        AppError("We couldn't find a model file at \"$path\". Check the path and try again.")
+        AppError(key = "error.modelNotFound", args = listOf(path))
 
     class ModelInvalid(reason: String) :
-        AppError("That model file doesn't look usable: $reason")
+        AppError(key = "error.modelInvalid", args = listOf(reason))
 
     class ModelInUse :
-        AppError("This model is still linked to a persona. Re-link that persona first.")
+        AppError(key = "error.modelInUse")
 
     class EngineNotReady :
-        AppError("No model is ready yet. Add a model in Model Manager, or keep chatting with the demo engine.")
+        AppError(key = "error.engineNotReady")
 
     class InferenceFailed(detail: String) :
-        AppError("Something went wrong while generating a reply. $detail")
+        AppError(key = "error.inferenceFailed", args = listOf(detail))
 
-    class Validation(message: String) : AppError(message)
+    /** Message is already translated at the call site (L10n.t). */
+    class Validation(message: String) : AppError(raw = message)
 
     class Storage(detail: String) :
-        AppError("Storage problem: $detail")
+        AppError(key = "error.storage", args = listOf(detail))
 
     class Network(detail: String) :
-        AppError("Network problem: $detail")
+        AppError(key = "error.network", args = listOf(detail))
 
     class Unsupported(feature: String) :
-        AppError("$feature isn't available with this model. Link a model that supports it, or keep using the demo engine.")
+        AppError(key = "error.unsupported", args = listOf(feature))
 
     class Unknown(detail: String) :
-        AppError("Unexpected problem: $detail")
+        AppError(key = "error.unknown", args = listOf(detail))
 }
 
 sealed class AppResult<out T> {
