@@ -3,9 +3,12 @@ package com.personalai.app.engine
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppError
 import com.personalai.app.domain.AppResult
+import com.personalai.app.domain.GameChoiceParser
 import com.personalai.app.domain.ModelCapabilities
+import com.personalai.app.domain.Scenario
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import org.json.JSONArray
