@@ -34,17 +34,34 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
+/**
+ * Per-chat live generation state. One entry per chat that is currently
+ * generating (or queued): its own streaming text/image/choices, its own
+ * engine label, and its own "generating" flag. Keyed by chat id in the
+ * ViewModel, so opening another chat while a reply streams NEVER shows
+ * that reply in the wrong window — the fix for the cross-chat leak.
+ */
+data class ChatStreamState(
+    val generating: Boolean = false,
+    val text: String? = null,
+    val image: String? = null,
+    val choices: List<String> = emptyList(),
+    val engineStatus: String? = null,
+)
 
 /**
  * The single ViewModel behind every screen. It owns the active chat, the
  * streaming generation lifecycle, CRUD passthroughs, and one-off events.
  *
- * Streaming contract (mirrors the engine layer): [streamingText] carries the
- * CUMULATIVE text of the reply being generated; on Done the full text is
- * persisted as an ASSISTANT message. Errors persist as ERROR messages with
- * a Retry action (see [retryLast]).
+ * Streaming contract (mirrors the engine layer): each chat's
+ * [ChatStreamState.text] carries the CUMULATIVE text of the reply being
+ * generated for that chat; on Done the full text is persisted as an
+ * ASSISTANT message. Errors persist as ERROR messages with a Retry action
+ * (see [retryLast]).
  */
 class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val repo = container.repository
@@ -66,20 +83,21 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val _messages = MutableStateFlow<List<Message>>(emptyList())
     val messages: StateFlow<List<Message>> = _messages
 
-    private val _streamingText = MutableStateFlow<String?>(null)
-    val streamingText: StateFlow<String?> = _streamingText
+    /** Per-chat live generation state — see [ChatStreamState]. */
+    private val _chatStreams = MutableStateFlow<Map<Long, ChatStreamState>>(emptyMap())
+    val chatStreams: StateFlow<Map<Long, ChatStreamState>> = _chatStreams
 
-    private val _streamingImage = MutableStateFlow<String?>(null)
-    val streamingImage: StateFlow<String?> = _streamingImage
+    fun streamFor(chatId: Long): ChatStreamState =
+        _chatStreams.value[chatId] ?: ChatStreamState()
 
-    private val _pendingChoices = MutableStateFlow<List<String>>(emptyList())
-    val pendingChoices: StateFlow<List<String>> = _pendingChoices
+    private fun updateStream(chatId: Long, transform: (ChatStreamState) -> ChatStreamState) {
+        _chatStreams.value = _chatStreams.value +
+            (chatId to transform(_chatStreams.value[chatId] ?: ChatStreamState()))
+    }
 
-    private val _generating = MutableStateFlow(false)
-    val generating: StateFlow<Boolean> = _generating
-
-    private val _engineStatus = MutableStateFlow("Demo engine")
-    val engineStatus: StateFlow<String> = _engineStatus
+    private fun removeStream(chatId: Long) {
+        _chatStreams.value = _chatStreams.value - chatId
+    }
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events: SharedFlow<String> = _events
@@ -88,9 +106,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         private set
 
     private var messagesJob: Job? = null
-    private var generationJob: Job? = null
-    private var lastFailed: Pair<Long, String>? = null
+    private val generationJobs = mutableMapOf<Long, Job>()
+    private val lastFailed = mutableMapOf<Long, String>()
     private var tts: TextToSpeech? = null
+
+    /** Serialises on-device (LiteRT-LM) inference across chats: one model,
+     *  one native engine — concurrent conversations are queued, each chat's
+     *  UI still streams its own reply. API engines run fully parallel. */
+    private val localEngineBusy = kotlinx.coroutines.sync.Mutex()
 
     private val downloader = com.personalai.app.data.ModelDownloader(container.appContext)
     private val downloadJobs = mutableMapOf<String, Job>()
@@ -214,7 +237,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun sendMessage(chatId: Long, text: String, imagePaths: List<String> = emptyList()) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || _generating.value) return
+        if (trimmed.isEmpty()) return
+        // Block only double-sends within the SAME chat. A different chat may
+        // start (or queue) its own generation — per-chat state keeps them apart.
+        if (streamFor(chatId).generating) return
         viewModelScope.launch {
             val persona = currentPersona(chatId) ?: return@launch
             repo.addMessage(Message(chatId = chatId, role = MessageRole.USER, text = trimmed))
@@ -224,13 +250,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun chooseOption(chatId: Long, choice: String) = sendMessage(chatId, choice)
 
-    fun stopGeneration() {
-        generationJob?.cancel()
+    /** Stops the reply streaming in [chatId] (other chats are untouched). */
+    fun stopGeneration(chatId: Long) {
+        generationJobs[chatId]?.cancel()
     }
 
     /** Removes ERROR bubbles and regenerates using the same user turn. */
-    fun retryLast() {
-        val (chatId, userText) = lastFailed ?: return
+    fun retryLast(chatId: Long) {
+        val userText = lastFailed[chatId] ?: return
         viewModelScope.launch {
             repo.messagesFor(chatId)
                 .filter { it.kind == MessageKind.ERROR }
@@ -242,7 +269,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun requestImageGeneration(chatId: Long, prompt: String) {
         val trimmed = prompt.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || streamFor(chatId).generating) return
         viewModelScope.launch {
             val persona = currentPersona(chatId) ?: return@launch
             val model = models.value.firstOrNull { it.id == persona.modelId }
@@ -252,7 +279,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     text = "Generate an image: $trimmed",
                 )
             )
-            _generating.value = true
+            updateStream(chatId) { it.copy(generating = true) }
             when (val result = router.generateImage(model, trimmed)) {
                 is AppResult.Ok -> {
                     repo.addMessage(
@@ -264,7 +291,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     )
                 }
                 is AppResult.Err -> {
-                    lastFailed = chatId to trimmed
+                    lastFailed[chatId] = trimmed
                     repo.addMessage(
                         Message(
                             chatId = chatId, role = MessageRole.ASSISTANT,
@@ -273,7 +300,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     )
                 }
             }
-            _generating.value = false
+            removeStream(chatId)
         }
     }
 
@@ -289,16 +316,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         isRetry: Boolean = false,
         imagePaths: List<String> = emptyList(),
     ) {
-        generationJob?.cancel()
-        _generating.value = true
-        _streamingText.value = ""
-        _streamingImage.value = null
-        _pendingChoices.value = emptyList()
-        generationJob = viewModelScope.launch {
+        generationJobs[chatId]?.cancel()
+        updateStream(chatId) { it.copy(generating = true, text = "", image = null, choices = emptyList()) }
+        generationJobs[chatId] = viewModelScope.launch {
             var errorShown = false
             try {
                 val model = models.value.firstOrNull { it.id == persona.modelId }
-                _engineStatus.value = router.labelFor(model)
+                updateStream(chatId) { it.copy(engineStatus = router.labelFor(model)) }
                 val memoryTexts = if (settings.value.memoryEnabled) {
                     memories.value
                         .filter { it.personaId == null || it.personaId == persona.id }
@@ -318,44 +342,56 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 var finalText = ""
                 var finalImage: String? = null
                 var finalChoices: List<String> = emptyList()
-                engine.generate(
-                    GenerateRequest(
-                        model = model,
-                        systemPrompt = systemPrompt,
-                        history = history,
-                        userText = userText,
-                        scenarioId = persona.scenarioId,
-                        imagePaths = imagePaths,
-                    )
-                ).collect { chunk ->
-                    when (chunk) {
-                        is GenerateChunk.Text -> {
-                            finalText = chunk.text
-                            _streamingText.value = chunk.text
-                        }
-                        is GenerateChunk.Image -> {
-                            finalImage = chunk.assetOrPath
-                            _streamingImage.value = chunk.assetOrPath
-                        }
-                        is GenerateChunk.Choices -> {
-                            finalChoices = chunk.choices
-                            _pendingChoices.value = chunk.choices
-                        }
-                        is GenerateChunk.Error -> {
-                            errorShown = true
-                            lastFailed = chatId to userText
-                            repo.addMessage(
-                                Message(
-                                    chatId = chatId, role = MessageRole.ASSISTANT,
-                                    kind = MessageKind.ERROR, text = chunk.message,
+
+                // The engine emits a cold Flow; collect it inside the lock for
+                // on-device models so the native engine serves ONE conversation
+                // at a time (LiteRT-LM does not tolerate concurrency). Other
+                // chats' requests queue here and stream when the lock frees —
+                // while each chat's UI already shows its own "thinking" state.
+                val isLocal = model == null || model.source == ModelSource.LOCAL
+                suspend fun runGeneration() {
+                    engine.generate(
+                        GenerateRequest(
+                            model = model,
+                            systemPrompt = systemPrompt,
+                            history = history,
+                            userText = userText,
+                            scenarioId = persona.scenarioId,
+                            imagePaths = imagePaths,
+                        )
+                    ).collect { chunk ->
+                        when (chunk) {
+                            is GenerateChunk.Text -> {
+                                finalText = chunk.text
+                                updateStream(chatId) { it.copy(text = chunk.text) }
+                            }
+                            is GenerateChunk.Image -> {
+                                finalImage = chunk.assetOrPath
+                                updateStream(chatId) { it.copy(image = chunk.assetOrPath) }
+                            }
+                            is GenerateChunk.Choices -> {
+                                finalChoices = chunk.choices
+                                updateStream(chatId) { it.copy(choices = chunk.choices) }
+                            }
+                            is GenerateChunk.Error -> {
+                                errorShown = true
+                                lastFailed[chatId] = userText
+                                repo.addMessage(
+                                    Message(
+                                        chatId = chatId, role = MessageRole.ASSISTANT,
+                                        kind = MessageKind.ERROR, text = chunk.message,
+                                    )
                                 )
-                            )
+                            }
+                            GenerateChunk.Done -> Unit
                         }
-                        GenerateChunk.Done -> Unit
                     }
                 }
+                if (isLocal) localEngineBusy.withLock { runGeneration() }
+                else runGeneration()
+
                 if (!errorShown) {
-                    val text = finalText.ifBlank { _streamingText.value.orEmpty() }
+                    val text = finalText.ifBlank { streamFor(chatId).text.orEmpty() }
                     if (text.isNotBlank() || finalImage != null) {
                         repo.addMessage(
                             Message(
@@ -367,7 +403,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             )
                         )
                     } else if (!isRetry) {
-                        lastFailed = chatId to userText
+                        lastFailed[chatId] = userText
                         repo.addMessage(
                             Message(
                                 chatId = chatId, role = MessageRole.ASSISTANT,
@@ -376,12 +412,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             )
                         )
                     }
-                    lastFailed = null
+                    lastFailed.remove(chatId)
                     playReplyFeedback()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                // Stop button: persist whatever streamed so far.
-                val partial = _streamingText.value.orEmpty()
+                // Stop button: persist whatever streamed so far (for THIS chat).
+                val partial = streamFor(chatId).text.orEmpty()
                 if (partial.isNotBlank()) {
                     repo.addMessage(
                         Message(
@@ -391,7 +427,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     )
                 }
             } catch (e: Exception) {
-                lastFailed = chatId to userText
+                lastFailed[chatId] = userText
                 repo.addMessage(
                     Message(
                         chatId = chatId, role = MessageRole.ASSISTANT,
@@ -400,10 +436,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     )
                 )
             } finally {
-                _generating.value = false
-                _streamingText.value = null
-                _streamingImage.value = null
-                _pendingChoices.value = emptyList()
+                generationJobs.remove(chatId)
+                removeStream(chatId)
             }
         }
     }
@@ -446,7 +480,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Stop: keep the .tmp partial; state keeps last percent for Resume.
                 _downloads.value = _downloads.value + (
-                    model.id to (_downloads.value[model.id]?.copy(error = "Paused — tap to resume") 
+                    model.id to (_downloads.value[model.id]?.copy(error = "Paused — tap to resume")
                         ?: DownloadUi(model.id, 0, 0, model.sizeBytes, "Paused"))
                     )
             } catch (e: Exception) {

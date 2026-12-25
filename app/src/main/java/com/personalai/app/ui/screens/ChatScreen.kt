@@ -37,11 +37,10 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -80,6 +79,7 @@ import com.personalai.app.domain.Persona
 import com.personalai.app.domain.ResolvedDirection
 import com.personalai.app.domain.TextDirectionDetector
 import com.personalai.app.ui.AppViewModel
+import com.personalai.app.ui.ChatStreamState
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.FaintArtworkBackground
 import com.personalai.app.ui.components.RichMessageText
@@ -110,11 +110,13 @@ fun ChatScreen(
     val messages by vm.messages.collectAsState()
     val personas by vm.personas.collectAsState()
     val chats by vm.chats.collectAsState()
-    val generating by vm.generating.collectAsState()
-    val streamingText by vm.streamingText.collectAsState()
-    val streamingImage by vm.streamingImage.collectAsState()
-    val pendingChoices by vm.pendingChoices.collectAsState()
-    val engineStatus by vm.engineStatus.collectAsState()
+    // Per-chat generation state: this chat's own stream (never another chat's).
+    val chatStreams by vm.chatStreams.collectAsState()
+    val stream = chatStreams[chatId] ?: ChatStreamState()
+    val generating = stream.generating
+    val streamingText = stream.text
+    val streamingImage = stream.image
+    val pendingChoices = stream.choices
 
     val chat = chats.firstOrNull { it.id == chatId }
     val persona = personas.firstOrNull { it.id == chat?.personaId }
@@ -314,7 +316,9 @@ fun ChatScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                             }
-                            val liveLabel = if (generating) engineStatus else vm.engineLabelFor(persona)
+                            val liveLabel = if (generating) {
+                                stream.engineStatus ?: vm.engineLabelFor(persona)
+                            } else vm.engineLabelFor(persona)
                             StatusDot(text = liveLabel, active = vm.isEngineReady(persona))
                             Spacer(Modifier.width(4.dp))
                             Icon(
@@ -375,7 +379,7 @@ fun ChatScreen(
                 ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                         Text(
-                            text = if (engineStatus.startsWith("On-device")) "Loading model — first reply can take a while…"
+                            text = if ((stream.engineStatus ?: "").startsWith("On-device")) "Loading model — first reply can take a while…"
                             else "Thinking…",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -406,7 +410,7 @@ fun ChatScreen(
                         message = message,
                         persona = persona,
                         directionOverride = chat?.directionOverride ?: ChatDirection.AUTO,
-                        onRetry = { vm.retryLast() },
+                        onRetry = { vm.retryLast(chatId) },
                         onSpeak = { text -> vm.speak(text) },
                         speechOutput = capabilities.speechOutput,
                         onChoose = { vm.chooseOption(chatId, it) },
@@ -565,7 +569,7 @@ fun ChatScreen(
                     }
                     Spacer(Modifier.width(4.dp))
                     if (generating) {
-                        IconButton(onClick = { vm.stopGeneration() }) {
+                        IconButton(onClick = { vm.stopGeneration(chatId) }) {
                             Icon(Icons.Rounded.Stop, contentDescription = "Stop", tint = spec.gold)
                         }
                     } else {
