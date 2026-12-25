@@ -103,6 +103,10 @@ enum class MessageKind {
     ERROR,
     /** Small centred notice ("Memory updated", "Model loaded"). */
     NOTICE,
+    /** Web-search result card (rendered markdown with links); excluded
+     *  from model history — the results only reach the model as context on
+     *  the turn they belong to. */
+    WEB_RESULT,
 }
 
 data class Message(
@@ -165,8 +169,9 @@ data class Scenario(
                 "You are a master storyteller. Tell a vivid, original story in short " +
                     "instalments (2-4 paragraphs), in the present tense, with rich sensory " +
                     "detail. Keep track of characters and plot across turns. End each " +
-                    "instalment on a gentle hook and continue when the user asks. Never break " +
-                    "character or add meta commentary.",
+                    "instalment with exactly 3 short numbered next-step options " +
+                    "formatted as '1. option' — the reader may also type their own " +
+                    "continuation. Never break character or add meta commentary.",
                 openingLine = "Once upon a time, in a valley where the river ran silver under " +
                     "the moon, a young mapmaker found a door in the hollow of an old oak — " +
                     "a door that had not been there the day before… Shall I go on?",

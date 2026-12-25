@@ -84,7 +84,7 @@ class AnthropicEngine : InferenceEngine {
                             .put("content", turn.text)
                     )
                 }
-                put(JSONObject().put("role", "user").put("content", request.userText))
+                put(JSONObject().put("role", "user").put("content", request.currentTurnText()))
             })
         }
 

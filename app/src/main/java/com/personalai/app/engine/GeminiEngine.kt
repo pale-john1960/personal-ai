@@ -86,7 +86,7 @@ class GeminiEngine : InferenceEngine {
                 put(
                     JSONObject()
                         .put("role", "user")
-                        .put("parts", JSONArray().put(JSONObject().put("text", request.userText)))
+                        .put("parts", JSONArray().put(JSONObject().put("text", request.currentTurnText())))
                 )
             })
             put(
