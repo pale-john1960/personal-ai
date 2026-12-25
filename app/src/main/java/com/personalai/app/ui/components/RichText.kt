@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.personalai.app.ui.i18n.t
 
 /**
  * Lightweight rich-text renderer for model output — no dependencies.
@@ -192,14 +193,14 @@ private fun CodeBlock(content: String) {
         Column(Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "code",
+                    text = t("richtext.code"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
                     Icons.Rounded.ContentCopy,
-                    contentDescription = "Copy code",
+                    contentDescription = t("richtext.copyCode"),
                     modifier = Modifier
                         .size(16.dp)
                         .clickable { clipboard.setText(AnnotatedString(content)) },

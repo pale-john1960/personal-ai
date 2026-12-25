@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.GlassCard
+import com.personalai.app.ui.i18n.t
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
@@ -47,10 +48,10 @@ fun AboutScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("common.back"))
             }
             Text(
-                text = "About",
+                text = t("common.about"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -60,18 +61,18 @@ fun AboutScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         ArtworkImage(
             asset = "app_cat_logo.webp",
-            contentDescription = "App logo",
+            contentDescription = t("welcome.logo"),
             modifier = Modifier.size(96.dp),
         )
         Spacer(Modifier.height(12.dp))
-        Text("Personal AI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("app.name"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Your AI friend, always with you",
+            t("app.tagline"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "Version 0.3.0",
+            t("about.version"),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp),
@@ -84,18 +85,16 @@ fun AboutScreen(onBack: () -> Unit) {
                 .padding(horizontal = 20.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AboutRow("Chat", "with personas you create and tweak")
-                AboutRow("Explore", "General, Companion, Storyteller, Game Maker")
-                AboutRow("Create", "personality, tone, voice, model link")
-                AboutRow("Be Inspired", "stories, adventures, ideas — on your device")
+                AboutRow(t("about.row.chat"), t("about.row.chatDetail"))
+                AboutRow(t("about.row.explore"), t("about.row.exploreDetail"))
+                AboutRow(t("about.row.create"), t("about.row.createDetail"))
+                AboutRow(t("about.row.inspire"), t("about.row.inspireDetail"))
             }
         }
 
         Spacer(Modifier.height(16.dp))
         Text(
-            "Local-first: chats and memories stay on this device. Inference can run " +
-                "fully on-device with LiteRT-LM models you supply under their own " +
-                "licenses. Cloud providers are optional and clearly labelled.",
+            t("about.localFirst"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp),
@@ -113,8 +112,7 @@ fun AboutScreen(onBack: () -> Unit) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                "All code and bundled artwork are original work. Google AI Edge Gallery " +
-                    "(Apache 2.0) was studied as an architectural reference only.",
+                t("about.originalWork"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
