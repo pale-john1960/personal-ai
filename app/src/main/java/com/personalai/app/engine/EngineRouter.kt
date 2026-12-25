@@ -3,6 +3,7 @@ package com.personalai.app.engine
 import android.content.Context
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppResult
+import com.personalai.app.domain.L10n
 import com.personalai.app.domain.ModelCapabilities
 import com.personalai.app.domain.ModelSource
 import kotlinx.coroutines.flow.Flow
@@ -31,17 +32,18 @@ class EngineRouter(context: Context) : InferenceEngine {
     private val anthropic = AnthropicEngine()
     private val gemini = GeminiEngine()
 
-    /** Human-readable engine label for a model, for status UI. */
+    /** Human-readable engine label for a model, for status UI. Localised
+     *  via L10n (the ViewModel keeps currentTag synced with settings). */
     fun labelFor(model: AiModel?): String = when {
-        model == null -> "Demo engine"
+        model == null -> L10n.t("engine.demo")
         model.source == ModelSource.LOCAL && !model.localPath.isNullOrBlank() ->
-            "On-device · ${model.name}"
-        model.source == ModelSource.LOCAL -> "Demo engine"
-        model.source == ModelSource.OPENAI_COMPATIBLE -> "API · ${model.name}"
-        model.source == ModelSource.OTHER_API -> "API · ${model.name}"
-        model.source == ModelSource.ANTHROPIC -> "Claude · ${model.name}"
-        model.source == ModelSource.GEMINI -> "Gemini · ${model.name}"
-        else -> "Demo engine"
+            L10n.t("engine.onDevice", model.name)
+        model.source == ModelSource.LOCAL -> L10n.t("engine.demo")
+        model.source == ModelSource.OPENAI_COMPATIBLE -> L10n.t("engine.api", model.name)
+        model.source == ModelSource.OTHER_API -> L10n.t("engine.api", model.name)
+        model.source == ModelSource.ANTHROPIC -> L10n.t("engine.claude", model.name)
+        model.source == ModelSource.GEMINI -> L10n.t("engine.gemini", model.name)
+        else -> L10n.t("engine.demo")
     }
 
     fun loadedModelName(): String? = liteRt.loadedModelName
