@@ -10,6 +10,7 @@ import com.personalai.app.data.Seed
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppResult
 import com.personalai.app.domain.Chat
+import com.personalai.app.domain.L10n
 import com.personalai.app.domain.MemoryItem
 import com.personalai.app.domain.Message
 import com.personalai.app.domain.MessageKind
@@ -51,6 +52,10 @@ data class ChatStreamState(
     val image: String? = null,
     val choices: List<String> = emptyList(),
     val engineStatus: String? = null,
+    /** True while an on-device model is being loaded for THIS chat (drives
+     *  the "loading model…" hint — kept as a flag, not label text, so it
+     *  survives translation). */
+    val onDevice: Boolean = false,
 )
 
 /**
@@ -134,6 +139,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         viewModelScope.launch { seedIfEmpty() }
+        // Keep the non-composable resolver in sync (snackbars, engine labels)
+        // so background messages follow the selected language too.
+        viewModelScope.launch {
+            settings.collect { L10n.currentTag = it.languageTag }
+        }
     }
 
     fun notify(message: String) {
@@ -227,8 +237,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         chatId = chatId,
                         role = MessageRole.SYSTEM_NOTICE,
                         kind = MessageKind.NOTICE,
-                        text = "Demo engine — replies are pre-written samples. " +
-                            "Link a real model in Model Manager any time; everything else stays the same.",
+                        text = L10n.t("chat.demoNotice")
                     )
                 )
             }
@@ -243,10 +252,33 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         if (streamFor(chatId).generating) return
         viewModelScope.launch {
             val persona = currentPersona(chatId) ?: return@launch
-            repo.addMessage(Message(chatId = chatId, role = MessageRole.USER, text = trimmed))
+            // Vision attachments move into permanent per-chat storage so they
+            // stay visible in the history (and are cleaned up on chat delete).
+            val stored = imagePaths.map { persistImage(chatId, it) }
+            repo.addMessage(
+                Message(
+                    chatId = chatId,
+                    role = MessageRole.USER,
+                    text = trimmed,
+                    kind = if (stored.isNotEmpty()) MessageKind.IMAGE else MessageKind.NORMAL,
+                    imageAsset = stored.firstOrNull(),
+                )
+            )
             generateReply(chatId, persona, trimmed, imagePaths = imagePaths)
         }
     }
+
+    /** Copies a picked image (cache URI path) into filesDir/images and returns
+     *  the persistent path; falls back to the original path on failure. */
+    private suspend fun persistImage(chatId: Long, sourcePath: String): String =
+        withContext(Dispatchers.IO) {
+            val source = java.io.File(sourcePath)
+            if (!source.exists()) return@withContext sourcePath
+            val dir = java.io.File(container.appContext.filesDir, "images").apply { mkdirs() }
+            val dest = java.io.File(dir, "chat_${chatId}_${System.currentTimeMillis()}.jpg")
+            val ok = runCatching { source.copyTo(dest, overwrite = true) }.isSuccess
+            if (ok) dest.absolutePath else sourcePath
+        }
 
     fun chooseOption(chatId: Long, choice: String) = sendMessage(chatId, choice)
 
@@ -322,7 +354,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             var errorShown = false
             try {
                 val model = models.value.firstOrNull { it.id == persona.modelId }
-                updateStream(chatId) { it.copy(engineStatus = router.labelFor(model)) }
+                updateStream(chatId) {
+                    it.copy(
+                        engineStatus = router.labelFor(model),
+                        onDevice = model?.source == ModelSource.LOCAL,
+                    )
+                }
                 val memoryTexts = if (settings.value.memoryEnabled) {
                     memories.value
                         .filter { it.personaId == null || it.personaId == persona.id }
@@ -408,7 +445,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             Message(
                                 chatId = chatId, role = MessageRole.ASSISTANT,
                                 kind = MessageKind.ERROR,
-                                text = "The reply came back empty. Tap Retry to try again.",
+                                text = L10n.t("chat.emptyReply"),
                             )
                         )
                     }
@@ -432,7 +469,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     Message(
                         chatId = chatId, role = MessageRole.ASSISTANT,
                         kind = MessageKind.ERROR,
-                        text = "Something went wrong: ${e.message ?: e.javaClass.simpleName}",
+                        text = L10n.t("chat.unexpectedError", e.message ?: e.javaClass.simpleName),
                     )
                 )
             } finally {
@@ -475,17 +512,17 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 _downloads.value = _downloads.value +
                     (model.id to DownloadUi(model.id, 100, model.sizeBytes, model.sizeBytes))
-                notify("${model.name} is ready — link it to a persona in the AI Profile.")
+                notify(L10n.t("notify.modelReady", model.name))
                 onReady?.invoke()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Stop: keep the .tmp partial; state keeps last percent for Resume.
                 _downloads.value = _downloads.value + (
-                    model.id to (_downloads.value[model.id]?.copy(error = "Paused — tap to resume")
-                        ?: DownloadUi(model.id, 0, 0, model.sizeBytes, "Paused"))
+                    model.id to (_downloads.value[model.id]?.copy(error = L10n.t("notify.paused")) 
+                        ?: DownloadUi(model.id, 0, 0, model.sizeBytes, L10n.t("notify.paused")))
                     )
             } catch (e: Exception) {
                 _downloads.value = _downloads.value + (
-                    model.id to DownloadUi(model.id, _downloads.value[model.id]?.percent ?: 0, 0, model.sizeBytes, e.message ?: "Download failed")
+                    model.id to DownloadUi(model.id, _downloads.value[model.id]?.percent ?: 0, 0, model.sizeBytes, e.message ?: L10n.t("notify.downloadFailed"))
                     )
             }
         }
@@ -502,9 +539,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             val path = downloader.importFromUri(uri) { pct -> _importProgress.value = pct }
             _importProgress.value = null
             if (path == null) {
-                notify("That file could not be imported as a model.")
+                notify(L10n.t("notify.importFailed"))
             } else {
-                notify("Model copied into app storage — run Test Model to load it.")
+                notify(L10n.t("notify.imported"))
             }
             onDone(path)
         }
@@ -523,7 +560,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun deletePersona(persona: Persona) {
         viewModelScope.launch {
             when (val result = repo.deletePersona(persona)) {
-                is AppResult.Ok -> notify("${persona.name} and their chats were removed.")
+                is AppResult.Ok -> notify(L10n.t("notify.personaDeleted", persona.name))
                 is AppResult.Err -> notify(result.error.userMessage)
             }
         }
@@ -545,9 +582,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         model.localPath?.let { path ->
                             runCatching { java.io.File(path).delete() }
                         }
-                        notify("${model.name} removed and its file deleted.")
+                        notify(L10n.t("notify.modelDeletedWithFile", model.name))
                     } else {
-                        notify("${model.name} removed (model file kept on disk).")
+                        notify(L10n.t("notify.modelDeleted", model.name))
                     }
                 }
                 is AppResult.Err -> notify(result.error.userMessage)
@@ -570,11 +607,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 else -> {
                     when {
                         model.baseUrl.isNullOrBlank() ->
-                            AppResult.Err(com.personalai.app.domain.AppError.Validation("Add the API base URL first."))
+                            AppResult.Err(com.personalai.app.domain.AppError.Validation(L10n.t("notify.baseUrlRequired")))
                         model.remoteModelName.isNullOrBlank() ->
-                            AppResult.Err(com.personalai.app.domain.AppError.Validation("Add the model name first."))
+                            AppResult.Err(com.personalai.app.domain.AppError.Validation(L10n.t("notify.modelNameRequired")))
                         model.source != ModelSource.OPENAI_COMPATIBLE && model.apiKey.isNullOrBlank() ->
-                            AppResult.Err(com.personalai.app.domain.AppError.Validation("Add the API key first."))
+                            AppResult.Err(com.personalai.app.domain.AppError.Validation(L10n.t("notify.apiKeyRequired")))
                         else -> AppResult.Ok(Unit)
                     }
                 }
@@ -582,9 +619,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             if (result is AppResult.Ok) {
                 notify(
                     if (model.source == ModelSource.LOCAL) {
-                        "Model loaded successfully" + (router.activeBackend()?.let { " · $it" } ?: "")
+                        L10n.t("notify.modelLoaded") + (router.activeBackend()?.let { " · $it" } ?: "")
                     } else {
-                        "Configuration looks good — it will be used on the next message."
+                        L10n.t("notify.configValid")
                     }
                 )
             } else {
@@ -622,7 +659,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun addMemory(memory: MemoryItem) {
         viewModelScope.launch {
             when (val result = repo.addMemory(memory)) {
-                is AppResult.Ok -> notify("Memory saved.")
+                is AppResult.Ok -> notify(L10n.t("notify.memorySaved"))
                 is AppResult.Err -> notify(result.error.userMessage)
             }
         }
@@ -635,7 +672,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun resetMemories(personaId: Long? = null) {
         viewModelScope.launch {
             repo.resetMemories(personaId)
-            notify("Memories reset.")
+            notify(L10n.t("notify.memoriesReset"))
         }
     }
 
@@ -650,6 +687,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun deleteChat(chatId: Long) {
         viewModelScope.launch {
             repo.deleteChat(chatId)
+            // Remove this chat's persisted attachment images (chat_<id>_*).
+            withContext(Dispatchers.IO) {
+                val dir = java.io.File(container.appContext.filesDir, "images")
+                dir.listFiles()?.filter { it.name.startsWith("chat_${chatId}_") }?.forEach {
+                    runCatching { it.delete() }
+                }
+            }
             if (activeChatId == chatId) {
                 activeChatId = null
                 _messages.value = emptyList()
@@ -683,7 +727,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun clearAllData() {
         viewModelScope.launch {
             repo.clearAllData()
-            notify("All chats, personas and memories were cleared.")
+            notify(L10n.t("notify.allCleared"))
         }
     }
 
@@ -693,7 +737,17 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         if (tts == null) {
             tts = TextToSpeech(container.appContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale.getDefault()
+                    // Speak in the language the user selected in Settings (a
+                    // best-effort match — TTS falls back to its default).
+                    val locale = runCatching {
+                        java.util.Locale.forLanguageTag(settings.value.languageTag)
+                    }.getOrDefault(Locale.getDefault())
+                    val result = tts?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                    if (result == TextToSpeech.LANG_MISSING_DATA ||
+                        result == TextToSpeech.LANG_NOT_SUPPORTED
+                    ) {
+                        tts?.language = Locale.getDefault()
+                    }
                 }
             }
         }
