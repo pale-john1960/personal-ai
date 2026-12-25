@@ -1,0 +1,97 @@
+name: Build APK
+
+on:
+  push:
+    branches: [5.3]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-5.3
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify Android SDK presence
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>}"
+          test -n "$ANDROID_HOME" && test -d "$ANDROID_HOME"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Ensure gradle wrapper jar (regenerated, binary not committed)
+        run: bash scripts/setup-gradle-wrapper.sh
+
+      # The release pipeline is text-only: fonts travel as base64. If the
+      # base64 copies are missing, regenerate them from the official upstream
+      # release (checksum-verified) and commit them so the repo is complete.
+      - name: Ensure Vazirmatn base64 in fonts/
+        run: |
+          if [ -f fonts/vazirmatn_regular.ttf.b64 ] && [ -f fonts/vazirmatn_bold.ttf.b64 ]; then
+            echo "fonts/base64 already present."
+            exit 0
+          fi
+          mkdir -p fonts fonts-tmp
+          curl -sL -o fonts-tmp/Vazirmatn-Regular.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/v33.003/fonts/ttf/Vazirmatn-Regular.ttf
+          curl -sL -o fonts-tmp/Vazirmatn-Bold.ttf    https://raw.githubusercontent.com/rastikerdar/vazirmatn/v33.003/fonts/ttf/Vazirmatn-Bold.ttf
+          echo "b69fd4c680b8f3f225feabcc655a2c585d97627b8f5f5c0f9985e894069f3a56  fonts-tmp/Vazirmatn-Regular.ttf" | sha256sum -c -
+          echo "f635fdbea28f265de395ba83b4b1570dcf2f58d13c65469e61903b1c2d2ae723  fonts-tmp/Vazirmatn-Bold.ttf"    | sha256sum -c -
+          base64 -w 76 fonts-tmp/Vazirmatn-Regular.ttf > fonts/vazirmatn_regular.ttf.b64
+          base64 -w 76 fonts-tmp/Vazirmatn-Bold.ttf    > fonts/vazirmatn_bold.ttf.b64
+          rm -rf fonts-tmp
+          git config user.name  "pale-john1960"
+          git config user.email "pale-john1960@users.noreply.github.com"
+          git add fonts
+          git commit -m "chore(fonts): store Vazirmatn base64 (upstream v33.003, checksum-verified)"
+          git push
+
+      - name: Materialize fonts into res/font
+        run: bash scripts/fetch-fonts.sh
+
+      - name: Build debug + release APKs
+        run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
+
+      - name: Sign release APK with a per-run upload key
+        run: |
+          keytool -genkeypair -v -keystore upload.keystore -storepass personalai -keypass personalai \
+            -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Personal AI, OU=Dev, O=personal-ai, C=US" 2>/dev/null
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)"
+          "${BT}zipalign" -f -p 4 \
+            app/build/outputs/apk/release/app-release-unsigned.apk \
+            app/build/outputs/apk/release/app-release-signed.apk
+          "${BT}apksigner" sign \
+            --ks upload.keystore --ks-pass pass:personalai --key-pass pass:personalai \
+            --out app/build/outputs/apk/release/app-release-signed.apk \
+            app/build/outputs/apk/release/app-release-signed.apk
+          rm upload.keystore
+
+      - name: Publish rolling release with both APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-build --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest-build \
+            --target 5.3 --prerelease \
+            --title "Personal AI — branch 5.3 build" \
+            --notes "Automated build of 5.3 at ${GITHUB_SHA}. Debug APK is signed with the CI debug key; the release APK is signed with a per-run upload key (sideload installs fine — future updates may need a reinstall when the key rotates). For a stable-signature release use the APK from the maintainer." \
+            app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/release/app-release-signed.apk
