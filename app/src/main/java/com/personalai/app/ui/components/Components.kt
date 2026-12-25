@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.personalai.app.ui.i18n.t
 
 /** Semi-transparent rounded card — the "glassmorphism" surface used across
  *  the reference design. Content sits on [MaterialTheme.colorScheme.surface]
@@ -100,7 +101,7 @@ fun TraitChip(
             if (onRemove != null) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Remove $text",
+                    contentDescription = t("persona.removeTrait", text),
                     modifier = Modifier
                         .size(16.dp)
                         .clip(CircleShape)

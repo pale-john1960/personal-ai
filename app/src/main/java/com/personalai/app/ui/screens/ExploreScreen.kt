@@ -43,6 +43,7 @@ import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.SectionHeader
+import com.personalai.app.ui.i18n.t
 import com.personalai.app.ui.theme.LocalThemeSpec
 
 /** Explore — the scenario picker (General, Companion, Storyteller, Game
@@ -72,16 +73,16 @@ fun ExploreScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("common.back"))
                 }
                 Text(
-                    text = "Explore",
+                    text = t("explore.title"),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
             }
         }
-        item { SectionHeader("Start a scenario") }
+        item { SectionHeader(t("explore.startScenario")) }
         item {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -89,42 +90,42 @@ fun ExploreScreen(
             ) {
                 ScenarioCard(
                     icon = Icons.Rounded.Pets,
-                    title = "General Chat",
-                    tagline = "Ask anything, brainstorm, get help",
+                    title = t("scenario.general.title"),
+                    tagline = t("scenario.general.tagline"),
                     onClick = { onCreatePersona(Scenario.GENERAL_ID) },
                 )
                 ScenarioCard(
                     icon = Icons.Rounded.Favorite,
-                    title = "Companion",
-                    tagline = "A warm friend who listens and chats",
+                    title = t("scenario.companion.title"),
+                    tagline = t("scenario.companion.tagline"),
                     onClick = { onCreatePersona(Scenario.COMPANION_ID) },
                 )
                 ScenarioCard(
                     icon = Icons.Rounded.MenuBook,
-                    title = "AI Storyteller",
-                    tagline = "An unfolding story, told together",
+                    title = t("scenario.storyteller.title"),
+                    tagline = t("scenario.storyteller.tagline"),
                     onClick = { onCreatePersona(Scenario.STORYTELLER_ID) },
                 )
                 ScenarioCard(
                     icon = Icons.Rounded.Casino,
-                    title = "AI Game Maker",
-                    tagline = "A narrative adventure — you choose the path",
+                    title = t("scenario.gameMaker.title"),
+                    tagline = t("scenario.gameMaker.tagline"),
                     onClick = { onCreatePersona(Scenario.GAME_MAKER_ID) },
                 )
                 ScenarioCard(
                     icon = Icons.Rounded.Add,
-                    title = "Create your own AI",
-                    tagline = "Personality, tone, avatar, model — fully yours",
+                    title = t("explore.createOwn"),
+                    tagline = t("explore.createOwnTag"),
                     highlight = true,
                     onClick = { onCreatePersona(null) },
                 )
             }
         }
-        item { SectionHeader("My companions") }
+        item { SectionHeader(t("explore.companions")) }
         if (personas.isEmpty()) {
             item {
                 Text(
-                    text = "No companions yet — create one above and it will appear here.",
+                    text = t("explore.noCompanions"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -240,14 +241,14 @@ private fun CompanionRow(
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
             ) {
                 Text(
-                    text = "Chat",
+                    text = t("common.chat"),
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
             }
             IconButton(onClick = onEdit) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = "Edit ${persona.name}")
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = t("explore.editPersona", persona.name))
             }
         }
     }
