@@ -61,6 +61,10 @@ data class Persona(
     val systemPrompt: String = "",
     val scenarioId: String = Scenario.GENERAL_ID,
     val modelId: Long? = null,
+    /** The language this AI speaks. null = mirror the language the user
+     *  writes in (default); "app" = whatever language the app UI uses; any
+     *  BCP-47 tag ("en", "ja", "fa", "zh-CN", "zh-TW", …) = fixed. */
+    val speechLanguage: String? = null,
     /** Bundled artwork file name under `assets/artwork/avatars/`, or null
      *  to fall back to the coloured initial avatar. */
     val avatarAsset: String? = null,

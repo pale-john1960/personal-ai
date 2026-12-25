@@ -14,6 +14,7 @@ import com.personalai.app.domain.MessageRole
 import com.personalai.app.domain.ModelCapabilities
 import com.personalai.app.domain.ModelSource
 import com.personalai.app.domain.Persona
+import com.personalai.app.domain.Scenario
 
 /**
  * Room rows + mappers. Lists (traits, choices, capabilities) are stored as
@@ -100,6 +101,7 @@ data class PersonaEntity(
     val systemPrompt: String,
     val scenarioId: String,
     val modelId: Long?,
+    @ColumnInfo(defaultValue = "NULL") val speechLanguage: String?,
     val avatarAsset: String?,
     @ColumnInfo(defaultValue = "NULL") val backgroundAsset: String?,
     val greeting: String?,
@@ -110,7 +112,8 @@ data class PersonaEntity(
         id = id, name = name, tagline = tagline, description = description,
         personalityTraits = traits.split("•").filter { it.isNotBlank() },
         tone = tone, systemPrompt = systemPrompt, scenarioId = scenarioId,
-        modelId = modelId, avatarAsset = avatarAsset, backgroundAsset = backgroundAsset,
+        modelId = modelId, speechLanguage = speechLanguage,
+        avatarAsset = avatarAsset, backgroundAsset = backgroundAsset,
         greeting = greeting, isFavorite = isFavorite, createdAt = createdAt,
     )
 
@@ -119,7 +122,8 @@ data class PersonaEntity(
             id = p.id, name = p.name, tagline = p.tagline, description = p.description,
             traits = p.personalityTraits.joinToString("•"),
             tone = p.tone, systemPrompt = p.systemPrompt, scenarioId = p.scenarioId,
-            modelId = p.modelId, avatarAsset = p.avatarAsset, backgroundAsset = p.backgroundAsset,
+            modelId = p.modelId, speechLanguage = p.speechLanguage,
+            avatarAsset = p.avatarAsset, backgroundAsset = p.backgroundAsset,
             greeting = p.greeting, isFavorite = p.isFavorite, createdAt = p.createdAt,
         )
     }
@@ -207,5 +211,33 @@ data class MemoryEntity(
     companion object {
         fun from(m: MemoryItem): MemoryEntity =
             MemoryEntity(id = m.id, personaId = m.personaId, text = m.text, createdAt = m.createdAt)
+    }
+}
+
+/** Scenarios are DB rows (version 4): the four built-ins are seeded from
+ *  the code catalogue on first run and become editable copies; new custom
+ *  scenarios are created from the Scenario Maker. Ids are stable strings —
+ *  built-ins keep their code ids ("general", "companion", …). */
+@Entity(tableName = "scenarios")
+data class ScenarioEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val tagline: String,
+    val framingPrompt: String,
+    val openingLine: String?,
+    val isBuiltIn: Boolean,
+    val createdAt: Long,
+) {
+    fun toDomain(): Scenario = Scenario(
+        id = id, title = title, tagline = tagline,
+        framingPrompt = framingPrompt, openingLine = openingLine,
+    )
+
+    companion object {
+        fun from(s: Scenario, isBuiltIn: Boolean = false): ScenarioEntity = ScenarioEntity(
+            id = s.id, title = s.title, tagline = s.tagline,
+            framingPrompt = s.framingPrompt, openingLine = s.openingLine,
+            isBuiltIn = isBuiltIn, createdAt = System.currentTimeMillis(),
+        )
     }
 }
