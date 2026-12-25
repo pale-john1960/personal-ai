@@ -309,6 +309,8 @@ internal val STRINGS_ZH_CN: Map<String, String> = mapOf(
     "about.row.inspireDetail" to "故事、冒险、点子 — 就在你的设备上",
     "about.localFirst" to "本地优先：聊天与记忆保存在本设备。推理可通过你自行提供（遵循各自许可）的 LiteRT-LM 模型完全在设备上运行。云服务为可选项，并明确标注。",
     "about.originalWork" to "全部代码与随附美术均为原创作品。Google AI Edge Gallery（Apache 2.0）仅作为架构参考研读。",
+    "about.typefaceTitle" to "波斯语字体 — Vazirmatn（Saber Rastikerdar 出品）",
+    "about.typefaceLicense" to "Vazirmatn · SIL 开源字体许可证 1.1 — 已内置于应用，完全离线可用。",
 
     // --- ViewModel notifications ---
     "notify.modelReady" to "{0} 已就绪 — 在 AI 资料中绑定给一个角色吧。",

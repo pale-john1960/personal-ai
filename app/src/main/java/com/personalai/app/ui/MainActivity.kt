@@ -104,7 +104,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val settings by vm.settings.collectAsState()
-            PersonalAiTheme(themeId = settings.themeId) {
+            PersonalAiTheme(
+                themeId = settings.themeId,
+                rtlLanguage = com.personalai.app.domain.Languages
+                    .byTag(settings.languageTag).rtl,
+            ) {
                 AppRoot(vm)
             }
         }

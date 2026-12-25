@@ -21,6 +21,10 @@ captures/
 # Gradle wrapper jar is binary — regenerate with scripts/setup-gradle-wrapper.sh
 gradle/wrapper/gradle-wrapper.jar
 
+# Bundled Vazirmatn TTFs are binary — materialized from fonts/*.b64 by
+# scripts/fetch-fonts.sh before every build (preBuild hook in app/build.gradle.kts)
+app/src/main/res/font/*.ttf
+
 # Secrets
 *.env
 *.keystore

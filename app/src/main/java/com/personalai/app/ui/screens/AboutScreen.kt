@@ -93,6 +93,37 @@ fun AboutScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(16.dp))
+        // Vazirmatn tribute — the Persian original stays verbatim in every
+        // language; the surrounding intro line is translated.
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+        ) {
+            Column(
+                Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    t("about.typefaceTitle"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "برای خدمتی که به زبان فارسی و جامعه فارسی‌زبان کردی، عمیقاً سپاسگزاریم. روحت شاد و یادت گرامی",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    t("about.typefaceLicense"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
         Text(
             t("about.localFirst"),
             style = MaterialTheme.typography.bodySmall,

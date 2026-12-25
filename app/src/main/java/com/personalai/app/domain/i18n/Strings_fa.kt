@@ -309,6 +309,8 @@ internal val STRINGS_FA: Map<String, String> = mapOf(
     "about.row.inspireDetail" to "داستان‌ها، ماجراها، ایده‌ها — روی دستگاه خودت",
     "about.localFirst" to "محلی-محور: گفتگوها و یادها روی همین دستگاه می‌مانند. استنتاج می‌تواند با مدل‌های LiteRT-LM که خودت با پروانهٔ خودشان فراهم می‌کنی کاملاً روی دستگاه اجرا شود. سرویس‌های ابری اختیاری‌اند و به‌روشنی برچسب می‌خورند.",
     "about.originalWork" to "همهٔ کدها و تصاویر همراه برنامه اثر اصلیِ همین پروژه‌اند. Google AI Edge Gallery (Apache 2.0) فقط به‌عنوان مرجع معماری مطالعه شده است.",
+    "about.typefaceTitle" to "قلم فارسی — وزیرمتن، ساختِ صابر رستیکردار",
+    "about.typefaceLicense" to "وزیرمتن · مجوز SIL Open Font License 1.1 — درون خود برنامه جاسازی شده و کاملاً آفلاین کار می‌کند.",
 
     // --- ViewModel notifications ---
     "notify.modelReady" to "{0} آماده شد — در پروفایل هوش مصنوعی به یک شخصیت پیوندش کن.",

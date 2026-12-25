@@ -19,6 +19,16 @@ libraries or studied as architectural references — never copied.
   files, layouts, strings, icons, or assets were copied. Our analysis:
   `docs/EDGE_GALLERY_ANALYSIS.md`.
 
+## Bundled font
+
+- **Vazirmatn** (Regular + Bold) by Saber Rastikerdar — SIL Open Font
+  License 1.1. Bundled in the APK (`app/src/main/res/font/`, materialized
+  from base64 copies in `fonts/` by `scripts/fetch-fonts.sh` before every
+  build — the release pipeline is text-only, so the binaries travel as
+  base64). Upstream: https://github.com/rastikerdar/vazirmatn. Embedded so
+  Persian (and every right-to-left language) renders with the real
+  typeface fully offline — no runtime font download anywhere in the app.
+
 ## Libraries (normal Maven dependencies, intended use)
 
 - **LiteRT-LM** (`com.google.ai.edge.litertlm:litertlm-android`, pinned

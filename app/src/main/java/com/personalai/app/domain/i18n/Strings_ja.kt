@@ -309,6 +309,8 @@ internal val STRINGS_JA: Map<String, String> = mapOf(
     "about.row.inspireDetail" to "物語、冒険、アイデア — 端末の中で",
     "about.localFirst" to "ローカルファースト: チャットとメモリーはこの端末に保存されます。推論はLiteRT-LMモデルで完全に端末内でも実行可能です（モデルは各自のライセンスのもとで）。クラウドは任意で、明確に表示されます。",
     "about.originalWork" to "すべてのコードと同梱アートワークはオリジナル作品です。Google AI Edge Gallery（Apache 2.0）は設計の参考として研究しただけです。",
+    "about.typefaceTitle" to "ペルシャ文字の書体 — Vazirmatn（Saber Rastikerdar 制作）",
+    "about.typefaceLicense" to "Vazirmatn・SIL Open Font License 1.1 — アプリ内蔵、完全オフラインで動作。",
 
     // --- ViewModel notifications ---
     "notify.modelReady" to "{0}の準備ができました。AIプロフィールでペルソナにリンクしてください。",

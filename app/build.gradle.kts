@@ -5,6 +5,17 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// --- Bundled Vazirmatn (SIL OFL 1.1, Saber Rastikerdar) --------------------
+// The font travels base64-encoded in fonts/ (the release pipeline is
+// text-only); this pre-build step decodes it into res/font/ so the APK
+// always embeds it — typography stays fully offline, no runtime download.
+val ensureBundledFonts by tasks.registering(Exec::class) {
+    description = "Materializes the bundled Vazirmatn TTFs from fonts/*.b64 into res/font."
+    workingDir = rootProject.projectDir
+    commandLine("bash", "scripts/fetch-fonts.sh")
+}
+tasks.named("preBuild") { dependsOn(ensureBundledFonts) }
+
 android {
     namespace = "com.personalai.app"
     compileSdk = 35

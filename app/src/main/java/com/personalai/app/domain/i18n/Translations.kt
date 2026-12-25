@@ -350,6 +350,8 @@ internal val STRINGS_EN: Map<String, String> = mapOf(
     "about.row.inspireDetail" to "stories, adventures, ideas — on your device",
     "about.localFirst" to "Local-first: chats and memories stay on this device. Inference can run fully on-device with LiteRT-LM models you supply under their own licenses. Cloud providers are optional and clearly labelled.",
     "about.originalWork" to "All code and bundled artwork are original work. Google AI Edge Gallery (Apache 2.0) was studied as an architectural reference only.",
+    "about.typefaceTitle" to "Persian typeface — Vazirmatn by Saber Rastikerdar",
+    "about.typefaceLicense" to "Vazirmatn · SIL Open Font License 1.1 — bundled inside the app, works fully offline.",
 
     // --- ViewModel notifications ---
     "notify.modelReady" to "{0} is ready — link it to a persona in the AI Profile.",

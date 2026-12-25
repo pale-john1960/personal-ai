@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -144,9 +145,11 @@ fun PersonalAiTheme(
     content: @Composable () -> Unit,
 ) {
     val spec = themeById(themeId)
-    // Vazirmatn (SIL OFL 1.1, Saber Rastikerdar) once downloaded — applied
-    // to the whole typography for right-to-left languages; the system font
-    // remains the graceful fallback until then.
+    // Vazirmatn (SIL OFL 1.1, Saber Rastikerdar) is bundled in the APK
+    // (res/font) — installed once here, then applied to the whole typography
+    // for right-to-left languages. Fully offline; the system font remains a
+    // graceful fallback should the family ever be unavailable.
+    LaunchedEffect(Unit) { PersianFont.loadBundled() }
     val vazirmatn = PersianFont.family.value
     val typography = if (rtlLanguage && vazirmatn != null) {
         MaterialTypography.withFontFamily(vazirmatn)
