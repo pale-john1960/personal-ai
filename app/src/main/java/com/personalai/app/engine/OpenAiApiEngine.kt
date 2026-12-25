@@ -3,12 +3,9 @@ package com.personalai.app.engine
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppError
 import com.personalai.app.domain.AppResult
-import com.personalai.app.domain.GameChoiceParser
 import com.personalai.app.domain.ModelCapabilities
-import com.personalai.app.domain.Scenario
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import org.json.JSONArray
@@ -79,7 +76,7 @@ class OpenAiApiEngine : InferenceEngine {
                             .put("content", turn.text)
                     )
                 }
-                put(JSONObject().put("role", "user").put("content", request.userText))
+                put(JSONObject().put("role", "user").put("content", request.currentTurnText()))
             })
         }
 
@@ -157,14 +154,14 @@ internal fun httpError(provider: String, code: Int, connection: HttpURLConnectio
     return "$provider returned HTTP $code." + if (!errorBody.isNullOrBlank()) " $errorBody" else ""
 }
 
-/** Applies Game Maker choice parsing to a completed reply, then emits Done. */
+/** Applies Game Maker / Storyteller choice parsing to a completed reply, then emits Done. */
 internal suspend fun FlowCollector<GenerateChunk>.finishReply(
     request: GenerateRequest,
     text: String,
 ) {
     if (text.isBlank()) {
         emit(GenerateChunk.Error("The provider returned an empty reply."))
-    } else if (request.scenarioId == Scenario.GAME_MAKER_ID) {
+    } else if (request.scenarioId == Scenario.GAME_MAKER_ID || request.scenarioId == Scenario.STORYTELLER_ID) {
         val parsed = GameChoiceParser.parse(text)
         if (parsed.choices.isNotEmpty()) {
             if (parsed.text != text) emit(GenerateChunk.Text(parsed.text))

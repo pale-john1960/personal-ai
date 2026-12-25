@@ -173,10 +173,10 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
             val contents = if (request.imagePaths.isNotEmpty()) {
                 val parts = mutableListOf<Content>()
                 request.imagePaths.forEach { parts += Content.ImageFile(it) }
-                parts += Content.Text(request.userText)
+                parts += Content.Text(request.currentTurnText())
                 Contents.of(*parts.toTypedArray())
             } else {
-                Contents.of(Content.Text(request.userText))
+                Contents.of(Content.Text(request.currentTurnText()))
             }
             conversation.sendMessageAsync(contents).collect { message ->
                 val text = message.extractText()
@@ -189,7 +189,7 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
                     emit(GenerateChunk.Text(fullText))
                 }
             }
-            if (request.scenarioId == Scenario.GAME_MAKER_ID && fullText.isNotBlank()) {
+            if ((request.scenarioId == Scenario.GAME_MAKER_ID || request.scenarioId == Scenario.STORYTELLER_ID) && fullText.isNotBlank()) {
                 val parsed = GameChoiceParser.parse(fullText)
                 if (parsed.choices.isNotEmpty()) {
                     if (parsed.text != fullText) emit(GenerateChunk.Text(parsed.text))
