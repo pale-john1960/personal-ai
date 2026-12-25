@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 
 /**
  * A theme is a full Material3 colour scheme plus a hero gradient pair and
@@ -78,24 +79,12 @@ val THEMES: List<ThemeSpec> = listOf(
         "midnight", "Midnight",
         darkColorScheme(
             primary = Color(0xFF8E9BFF), secondary = Color(0xFF5E6BD6), tertiary = Color(0xFFB0BEC5),
-            background = Color(0xFF06070D), surface = Color(0xFF10121E),
-            surfaceVariant = Color(0xFF1A1E30), onBackground = Color(0xFFE6E9FF),
-            onSurface = Color(0xFFE6E9FF), primaryContainer = Color(0xFF2A3160),
-            secondaryContainer = Color(0xFF232A52),
+            background = Color(0xFF0A0F1E), surface = Color(0xFF131A2E),
+            surfaceVariant = Color(0xFF1E2746), onBackground = Color(0xFFE8EEFF),
+            onSurface = Color(0xFFE8EEFF), primaryContainer = Color(0xFF27356),
+            secondaryContainer = Color(0xFF2A3563),
         ),
-        Color(0xFF05060F), Color(0xFF232A52), Color(0xFF90A4AE),
-    ),
-    ThemeSpec(
-        "forest", "Forest",
-        darkColorScheme(
-            primary = Color(0xFF81C784), secondary = Color(0xFFA5D6A7), tertiary = Color(0xFFFFE082),
-            background = Color(0xFF0C1A12), surface = Color(0xFF14261B),
-            surfaceVariant = Color(0xFF1E3627), onBackground = Color(0xFFEAF5EC),
-            onSurface = Color(0xFFEAF5EC), primaryContainer = Color(0xFF2E5A3C),
-            secondaryContainer = Color(0xFF33512F),
-        ),
-        Color(0xFF0A1F14), Color(0xFF2E5A3C), Color(0xFFFFE082),
-        backgroundAsset = "story_forest_bridge.webp",
+        Color(0xFF0A0F1E), Color(0xFF27356), Color(0xFFB0BEC5),
     ),
     ThemeSpec(
         "ocean", "Ocean",
@@ -137,9 +126,55 @@ fun avatarColor(index: Int): Color =
     AVATAR_COLORS[((index % AVATAR_COLORS.size) + AVATAR_COLORS.size) % AVATAR_COLORS.size]
 
 @Composable
-fun PersonalAiTheme(themeId: String, content: @Composable () -> Unit) {
+fun PersonalAiTheme(
+    themeId: String,
+    rtlLanguage: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val spec = themeById(themeId)
-    CompositionLocalProvider(LocalThemeSpec provides spec) {
-        MaterialTheme(colorScheme = spec.scheme, content = content)
+    // Vazirmatn (SIL OFL 1.1, Saber Rastikerdar) once downloaded — applied
+    // to the whole typography for right-to-left languages; the system font
+    // remains the graceful fallback until then.
+    val vazirmatn = PersianFont.family.value
+    val typography = if (rtlLanguage && vazirmatn != null) {
+        MaterialTypography.withFontFamily(vazirmatn)
+    } else {
+        MaterialTypography
     }
+    CompositionLocalProvider(LocalThemeSpec provides spec) {
+        MaterialTheme(
+            colorScheme = spec.scheme,
+            typography = typography,
+            content = content,
+        )
+    }
+}
+
+/** Default Material3 typography with a swappable family (used for the
+ *  Vazirmatn/Persian variant). */
+private val MaterialTypography: androidx.compose.material3.Typography =
+    androidx.compose.material3.Typography()
+
+private fun androidx.compose.material3.Typography.withFontFamily(
+    family: FontFamily,
+): androidx.compose.material3.Typography {
+    fun androidx.compose.ui.text.TextStyle.restyled() =
+        copy(fontFamily = family)
+    return androidx.compose.material3.Typography(
+        displayLarge = displayLarge.restyled(),
+        displayMedium = displayMedium.restyled(),
+        displaySmall = displaySmall.restyled(),
+        headlineLarge = headlineLarge.restyled(),
+        headlineMedium = headlineMedium.restyled(),
+        headlineSmall = headlineSmall.restyled(),
+        titleLarge = titleLarge.restyled(),
+        titleMedium = titleMedium.restyled(),
+        titleSmall = titleSmall.restyled(),
+        bodyLarge = bodyLarge.restyled(),
+        bodyMedium = bodyMedium.restyled(),
+        bodySmall = bodySmall.restyled(),
+        labelLarge = labelLarge.restyled(),
+        labelMedium = labelMedium.restyled(),
+        labelSmall = labelSmall.restyled(),
+    )
 }
