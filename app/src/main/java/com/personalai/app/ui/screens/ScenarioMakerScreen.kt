@@ -92,12 +92,25 @@ fun ScenarioMakerScreen(
             ) {
                 item { SectionHeader(stringResource(R.string.scenarios_builtin_section)) }
                 items(Scenario.ALL, key = { it.id }) { scenario ->
+                    val copySuffix = stringResource(R.string.scenario_copy_suffix)
                     ScenarioCard(
                         title = scenario.title,
                         tagline = scenario.tagline,
                         badge = stringResource(R.string.scenario_builtin_badge),
                         onClick = null,
                         onEdit = null,
+                        onDuplicate = {
+                            // Built-ins are read-only; "edit" duplicates them
+                            // into a custom scenario the owner can change.
+                            val copyId = java.util.UUID.randomUUID().toString()
+                            vm.saveScenario(
+                                scenario.copy(
+                                    id = copyId,
+                                    title = scenario.title + " · " + copySuffix,
+                                    builtin = false,
+                                ),
+                            ) { ok -> if (ok) onEdit(copyId) }
+                        },
                         onDelete = null,
                     )
                 }
@@ -164,6 +177,7 @@ private fun ScenarioCard(
     badge: String,
     onClick: (() -> Unit)?,
     onEdit: (() -> Unit)?,
+    onDuplicate: (() -> Unit)? = null,
     onDelete: (() -> Unit)?,
 ) {
     GlassCard(Modifier.fillMaxWidth()) {
@@ -191,6 +205,14 @@ private fun ScenarioCard(
             onEdit?.let {
                 IconButton(onClick = it) {
                     Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.explore_edit))
+                }
+            }
+            onDuplicate?.let {
+                IconButton(onClick = it) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.scenario_duplicate),
+                    )
                 }
             }
             onDelete?.let {

@@ -347,6 +347,8 @@
     <string name="scenarios_custom_section">あなたのシナリオ</string>
     <string name="scenarios_empty">まだ何もありません。最初のシナリオを作成しましょう。</string>
     <string name="scenario_builtin_badge">内蔵 · 読み取り専用</string>
+    <string name="scenario_duplicate">複製して編集</string>
+    <string name="scenario_copy_suffix">コピー</string>
     <string name="scenario_custom_badge">カスタム</string>
     <string name="scenarios_delete_confirm_title">シナリオを削除しますか？</string>
     <string name="scenarios_delete_confirm_body">これを使うコンパニオンは「General Chat」の動作に戻ります。</string>

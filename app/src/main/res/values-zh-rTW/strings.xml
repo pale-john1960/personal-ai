@@ -347,6 +347,8 @@
     <string name="scenarios_custom_section">你的場景</string>
     <string name="scenarios_empty">這裡還沒有內容——建立你的第一個場景。</string>
     <string name="scenario_builtin_badge">內建 · 唯讀</string>
+    <string name="scenario_duplicate">複製並編輯</string>
+    <string name="scenario_copy_suffix">副本</string>
     <string name="scenario_custom_badge">自訂</string>
     <string name="scenarios_delete_confirm_title">刪除場景？</string>
     <string name="scenarios_delete_confirm_body">使用該場景的夥伴將退回「通用聊天」行為。</string>

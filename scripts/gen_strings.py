@@ -414,6 +414,8 @@ add("scenarios_builtin_section", "Built-in", "内蔵", "داخلی", "内置", "
 add("scenarios_custom_section", "Your scenarios", "あなたのシナリオ", "سناریوهای شما", "你的场景", "你的場景")
 add("scenarios_empty", "Nothing here yet — create your first scenario.", "まだ何もありません。最初のシナリオを作成しましょう。", "هنوز چیزی اینجا نیست — اولین سناریو را بسازید.", "这里还没有内容——创建你的第一个场景。", "這裡還沒有內容——建立你的第一個場景。")
 add("scenario_builtin_badge", "Built-in · read-only", "内蔵 · 読み取り専用", "داخلی · فقط خواندنی", "内置 · 只读", "內建 · 唯讀")
+add("scenario_duplicate", "Duplicate & edit", "複製して編集", "کپی و ویرایش", "复制并编辑", "複製並編輯")
+add("scenario_copy_suffix", "copy", "コピー", "کپی", "副本", "副本")
 add("scenario_custom_badge", "Custom", "カスタム", "سفارشی", "自定义", "自訂")
 add("scenarios_delete_confirm_title", "Delete scenario?", "シナリオを削除しますか？", "سناریو حذف شود؟", "删除场景？", "刪除場景？")
 add("scenarios_delete_confirm_body", "Companions that use it will fall back to the General Chat behaviour.", "これを使うコンパニオンは「General Chat」の動作に戻ります。", "همراهانی که از آن استفاده می‌کنند به رفتار «گفتگوی عمومی» برمی‌گردند.", "使用该场景的伙伴将回退到“通用聊天”行为。", "使用該場景的夥伴將退回「通用聊天」行為。")

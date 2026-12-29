@@ -347,6 +347,8 @@
     <string name="scenarios_custom_section">سناریوهای شما</string>
     <string name="scenarios_empty">هنوز چیزی اینجا نیست — اولین سناریو را بسازید.</string>
     <string name="scenario_builtin_badge">داخلی · فقط خواندنی</string>
+    <string name="scenario_duplicate">کپی و ویرایش</string>
+    <string name="scenario_copy_suffix">کپی</string>
     <string name="scenario_custom_badge">سفارشی</string>
     <string name="scenarios_delete_confirm_title">سناریو حذف شود؟</string>
     <string name="scenarios_delete_confirm_body">همراهانی که از آن استفاده می‌کنند به رفتار «گفتگوی عمومی» برمی‌گردند.</string>

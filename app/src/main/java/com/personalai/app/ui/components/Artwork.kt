@@ -45,7 +45,15 @@ suspend fun loadArtworkPainter(context: Context, path: String): BitmapPainter? =
         artworkCache[path]?.let { return@withContext it }
         val bitmap = runCatching {
             if (path.startsWith("/")) {
-                BitmapFactory.decodeFile(path)
+                // Downsample large photos so a 12 MP attachment cannot OOM
+                // the app while it is only shown as a thumbnail.
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) {
+                    sample *= 2
+                }
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
             } else {
                 context.assets.open("artwork/$path").use { BitmapFactory.decodeStream(it) }
             }

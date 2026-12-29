@@ -347,6 +347,8 @@
     <string name="scenarios_custom_section">Your scenarios</string>
     <string name="scenarios_empty">Nothing here yet — create your first scenario.</string>
     <string name="scenario_builtin_badge">Built-in · read-only</string>
+    <string name="scenario_duplicate">Duplicate &amp; edit</string>
+    <string name="scenario_copy_suffix">copy</string>
     <string name="scenario_custom_badge">Custom</string>
     <string name="scenarios_delete_confirm_title">Delete scenario?</string>
     <string name="scenarios_delete_confirm_body">Companions that use it will fall back to the General Chat behaviour.</string>
