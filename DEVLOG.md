@@ -364,3 +364,118 @@ early and often; never keep the only copy of code on a sandbox disk.**
   `caches/8.14.3` + `journal-1`, rebuild transforms from modules cache.
 - Kotlin gotcha: local functions must be declared BEFORE lambdas that
   reference them (cost one build cycle).
+
+## 2026-12-29 — Session 8: v0.4.1 — localization, chat isolation, rich replies, signed release
+
+### Context
+The sandbox was reset again before this session and the working tree came
+back at v0.3.1 with **no localization at all** (the restored `strings.xml`
+had a single string) and a corrupted `AppViewModel` (stripped brackets).
+Everything below was rebuilt from the clean v0.3.1 base and pushed as soon
+as it compiled.
+
+### Owner feedback — what was built
+**Localization (new)**
+- Full app localization: **English, Japanese, Persian (فارسی), Simplified
+  Chinese, Traditional Chinese** — 359 strings × 5 languages, generated
+  from `scripts/gen_strings.py` (one row per string, one column per
+  language; the script validates duplicates and escapes XML).
+- Language switching is instant and restart-free: `Localization.localized
+  Context()` wraps `LocalContext` via `createConfigurationContext`, and
+  `LocalLayoutDirection` flips for RTL.
+- **Vazirmatn** (SIL OFL 1.1, by Saber Rastikerdar) is bundled under
+  `res/font/` (fetched once by `scripts/fetch-fonts.sh`; the binaries stay
+  out of git). When the app language is Persian the whole Material3 type
+  scale uses it; individual RTL blocks use it too, so a Persian reply in an
+  English thread still looks right. Attribution and a short tribute appear
+  in About in all five languages, with the Persian line the owner supplied.
+- **Every engine/repository error is translated.** `AppError` carries a
+  typed `ErrorKind` + detail; `localizedError()` maps each kind to string
+  resources, and `GenerateChunk.Error` carries the typed error so in-chat
+  bubbles are translated too (not just the UI chrome).
+
+**Chat correctness (the important bug)**
+- **Fixed cross-chat streaming leak.** Live reply state was global; opening
+  chat B while chat A was repainting showed A's text in B. All reply state
+  is now keyed by chat id (`generations: Map<Long, Generation>`), every
+  chunk is written to the chat that owns it, and switching chats is clean.
+- **Serialized engine access** (`Mutex`): LiteRT-LM cannot run two
+  conversations at once, so a second chat shows "waiting for the model…"
+  instead of interleaving. Stop is per chat.
+- **Per-companion prompt isolation:** each generation composes its own
+  system prompt (global → scenario → persona → memories → language) and a
+  fresh LiteRT conversation, so companions sharing one loaded model never
+  bleed into each other.
+- **Scenario prompt viewer/editor:** the AI Profile shows exactly what is
+  injected for that companion; edit it (stored as a per-companion override)
+  or reset to the scenario default.
+- **Game Maker choices on every answer:** the trailing numbered list is
+  lifted out of every reply into tappable chips (all engines).
+- **Vision attachments persist:** picked photos are copied into
+  `filesDir/attachments/<chatId>/`, stored on the message (`imagePaths`,
+  schema v4), rendered as thumbnails; deleting a chat deletes its folder
+  and orphan folders are cleaned at start.
+- **Scroll behaviour:** auto-scroll when a reply starts and when it ends
+  (not on every token), plus a floating "scroll to latest" button.
+- **Animated typing indicator** — three breathing dots.
+- **Copy button on every message**, copying raw Markdown or rendered text
+  (Settings → Copy format).
+
+**Rich replies (rewritten renderer)**
+- Dependency-free Markdown: headings, bold, italic, strike, inline code,
+  tappable links (LinkAnnotation, no deprecated ClickableText), blockquotes,
+  bullet/numbered/task lists, dividers, fenced code blocks with copy +
+  horizontal scroll, `$math$`, and real pipe tables — a grid with a header
+  row, hairlines and padding inside a horizontally scrollable card. Per-block
+  RTL detection and Vazirmatn for Persian.
+
+**New features**
+- **Scenario Maker** (Explore → Scenario Maker): create/edit/delete custom
+  scenarios; they appear in Explore and in the companion editor.
+- **Reply language per companion** (AI Profile → Reply language): app
+  language, follow my message, or an explicit language — injected as one
+  short sentence (~6 tokens), never a translated prompt.
+- **Web search**: a globe toggle in the composer (plus Settings → Web
+  search). Results come from DuckDuckGo's HTML endpoint (keyless) and are
+  injected before the user message; the chat shows a compact "Web results"
+  notice. New API models get web access enabled by default because the app
+  performs the search itself.
+- **Biometric app lock** (Settings → Security): fingerprint/face/device
+  credential through AndroidX BiometricPrompt; re-arms whenever the app
+  returns to the foreground, with a full-screen lock overlay.
+- **Monetization scaffolding** — `Feature`/`FeatureFlags`/`Entitlements`/
+  `PaywallController`/`PaywallDialog` plus `FeatureLimits.freeCompanions`.
+  All flags are `false` and everything is unlocked in this APK;
+  `docs/MONETIZATION.md` explains how to flip flags, wire Play Billing and
+  add a new gated feature.
+- **Diagnostics monitor**: device/Android/ABI, screen size + dpi, app +
+  device RAM, memory class, storage, app data size, battery
+  level/charging/temperature/health, thermal status, CPU cores/usage/max
+  frequency, network, loaded model + backend + file size + context window,
+  app version/language. Battery health is translated; no permissions.
+
+**Data / build**
+- Room v4 with an explicit migration (persona scenario-prompt override +
+  reply language; message image paths; `scenarios` table).
+- Version **0.4.1 (versionCode 5)**; `buildConfig` enabled so About shows
+  the real version.
+- Release signing: `keystore.properties` (gitignored) feeds
+  `signingConfigs.release`; `assembleRelease` produces a signed APK.
+
+### Ops
+- **The owner's SSH key arrived intact this time** (a file upload instead of
+  a pasted block). It is an OpenSSH RSA key; note the private section stores
+  the fields as **n, e, d, iqmp, p, q** (not e, n) — the earlier copy looked
+  corrupt because it was parsed with the public-blob order. SSH works over
+  port 443 (`ssh.github.com:443`) with `KexAlgorithms=curve25519-sha256`.
+- Pushes: `git push origin glm_5.4`, authored
+  `pale-john1960 <pale-john1960@users.noreply.github.com>`.
+- Toolchain rebuilt under `/home/z/my-project/toolchain` (JDK 17, SDK 35,
+  Gradle 8.14.3) with `gradle-home/`; `toolchain/build.sh <task>` wraps the
+  environment. The reset corrupted Gradle's transforms cache — fix: delete
+  `caches/8.14.3/transforms` + `journal-1` and rebuild.
+- Maven Central rate-limited this sandbox (HTTP 429), so `settings.gradle.kts`
+  lists Huawei/Tencent mirrors before the default repositories.
+- Verification: `compileDebugKotlin`, `assembleDebug`, `assembleRelease`,
+  `apksigner verify`. No emulator in this VM, so the on-device pass remains
+  with the owner.

@@ -8,8 +8,20 @@ prompt — and link each one to the AI model *you* choose: a local on-device
 model (`.litertlm`, via LiteRT-LM), an OpenAI-compatible API, Anthropic
 Claude, Google Gemini, or another API. Chat · Explore · Create · Be inspired.
 
-## What's inside (v0.1)
+## What's inside (v0.4.1)
 
+- **Five languages, fully translated** — English, Japanese, Persian,
+  Simplified and Traditional Chinese (359 strings × 5). Every screen,
+  dialog, error and engine notice is translated; switching is instant and
+  restart-free, Persian flips the layout to RTL and uses the bundled
+  Vazirmatn typeface offline.
+- **Scenario Maker + per-companion prompt control** — create and edit
+  scenarios, and see/edit exactly which system prompt a companion gets.
+- **Rich replies** — real tables (horizontal scroll when wide), code blocks
+  with copy, quotes, task lists, links, math spans; copy raw Markdown or
+  rendered text (Settings → Copy format).
+- **Monetization-ready** — feature flags, entitlements and a paywall dialog
+  are in place and fully unlocked in this build; see `docs/MONETIZATION.md`.
 - **Personas, decoupled from models** — many personas can share one model;
   any persona can be re-pointed at another model at any time. The
   personality tweaker is one shared editor used in both the creation flow
@@ -50,8 +62,15 @@ Requires JDK 17 and the Android SDK (platform 35, build-tools 35).
 
 ```bash
 ./scripts/setup-gradle-wrapper.sh   # one-time: fetches the (binary) wrapper jar
+./scripts/fetch-fonts.sh            # one-time: Vazirmatn TTFs into res/font
 ./gradlew :app:assembleDebug        # debug APK in app/build/outputs/apk/debug/
+./gradlew :app:assembleRelease      # signed release (needs keystore.properties)
 ```
+
+Release signing reads `keystore.properties` at the repo root (gitignored):
+`storeFile`, `storePassword`, `keyAlias`, `keyPassword`. The Vazirmatn
+binaries are not committed (the repository stays text-only); without them
+the build still succeeds and Persian falls back to the system font.
 
 `minSdk 26` (Android 8.0), `compileSdk/targetSdk 35`. Toolchain: Kotlin
 2.3.21, AGP 8.13.2, KSP 2.3.15, Gradle 8.14.3 (see `gradle/libs.versions.toml`).

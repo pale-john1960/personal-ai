@@ -28,6 +28,16 @@ libraries or studied as architectural references — never copied.
 - **Kotlin stdlib + coroutines** — Apache 2.0 (JetBrains).
 - **Material Icons Extended** — Apache 2.0 (AndroidX).
 
+## Bundled font
+
+- **Vazirmatn** (`app/src/main/res/font/vazirmatn_*.ttf`) — SIL Open Font
+  License 1.1, designed by **Saber Rastikerdar** (صابر راستی‌کردار), who
+  passed away in 2024. The typeface is bundled so Persian renders offline;
+  the About screen carries a short tribute in every app language.
+
+  *In memory of Saber Rastikerdar, who gave the Persian language a voice
+  on every screen. روحت شاد و یادت گرامی.*
+
 ## Models (never bundled)
 
 Users supply their own model files (e.g. `.litertlm` from Hugging Face),
