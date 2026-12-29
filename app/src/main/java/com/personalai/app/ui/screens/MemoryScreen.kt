@@ -41,12 +41,14 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.personalai.app.domain.MemoryItem
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.EmptyState
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.theme.LocalThemeSpec
+import com.personalai.app.R
 
 /** AI Memory — user-controlled saved memories per persona (global when no
  *  persona is chosen), with add/delete/reset/export, mirroring the
@@ -79,7 +81,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
                 Text(
                     text = "AI Memory",
@@ -97,7 +99,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                         vm.notify("Memories copied as JSON — ready to save or share.")
                     },
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Export memories")
+                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.memory_export))
                 }
             }
         }
@@ -121,13 +123,13 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = if (settings.memoryEnabled) "Memory is enabled"
-                            else "Memory is off",
+                            text = if (settings.memoryEnabled) stringResource(R.string.memory_enabled)
+                            else stringResource(R.string.memory_off),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Your AI remembers important details about you for more personal chats.",
+                            text = stringResource(R.string.memory_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -143,16 +145,15 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
 
         item {
-            SectionHeader("Saved Memories · ${filtered.size} items")
+            SectionHeader(stringResource(R.string.memory_count, filtered.size))
         }
 
         if (filtered.isEmpty()) {
             item {
                 EmptyState(
                     icon = Icons.Rounded.Psychology,
-                    title = "No memories yet",
-                    subtitle = "Add short facts you want your AI to remember — " +
-                        "favourite things, preferences, context.",
+                    title = stringResource(R.string.memory_empty),
+                    subtitle = stringResource(R.string.memory_empty_hint),
                 )
             }
         } else {
@@ -183,7 +184,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                         IconButton(onClick = { vm.deleteMemory(memory) }) {
                             Icon(
                                 Icons.Rounded.Delete,
-                                contentDescription = "Delete memory",
+                                contentDescription = stringResource(R.string.memory_delete),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -219,7 +220,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
                             Text(
-                                "Add Memory",
+                                stringResource(R.string.memory_add),
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 style = MaterialTheme.typography.labelLarge,
                             )
@@ -233,7 +234,7 @@ fun MemoryScreen(vm: AppViewModel, onBack: () -> Unit) {
                     }) {
                         Icon(Icons.Rounded.RestartAlt, null, Modifier.height(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Reset Memory")
+                        Text(stringResource(R.string.memory_reset))
                     }
                 }
             }

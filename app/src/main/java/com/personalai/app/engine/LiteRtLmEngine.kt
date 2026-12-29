@@ -134,13 +134,13 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
         val model = request.model
         val path = model?.localPath?.trim()
         if (model == null || path.isNullOrEmpty()) {
-            emit(GenerateChunk.Error("This persona isn't linked to a local model file yet. Add one in Model Manager."))
+            emit(GenerateChunk.Error("This persona isn't linked to a local model file yet. Add one in Model Manager.", AppError.NoModelLinked()))
             emit(GenerateChunk.Done)
             return@flow
         }
         when (val loaded = load(model)) {
             is AppResult.Err -> {
-                emit(GenerateChunk.Error(loaded.error.userMessage))
+                emit(GenerateChunk.Error(loaded.error.userMessage, loaded.error))
                 emit(GenerateChunk.Done)
                 return@flow
             }
@@ -148,7 +148,7 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
         }
         val liveEngine = engine
         if (liveEngine == null) {
-            emit(GenerateChunk.Error("The model engine is not ready. Try loading the model again from Model Manager."))
+            emit(GenerateChunk.Error("The model engine is not ready. Try loading the model again from Model Manager.", AppError.EngineNotReady()))
             emit(GenerateChunk.Done)
             return@flow
         }
@@ -170,13 +170,14 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
             }
             var fullText = ""
             // Multimodal: vision models receive image parts + the text.
+            val userText = withSearchContext(request.userText, request.searchContext)
             val contents = if (request.imagePaths.isNotEmpty()) {
                 val parts = mutableListOf<Content>()
                 request.imagePaths.forEach { parts += Content.ImageFile(it) }
-                parts += Content.Text(request.userText)
+                parts += Content.Text(userText)
                 Contents.of(*parts.toTypedArray())
             } else {
-                Contents.of(Content.Text(request.userText))
+                Contents.of(Content.Text(userText))
             }
             conversation.sendMessageAsync(contents).collect { message ->
                 val text = message.extractText()
@@ -197,14 +198,14 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
                 }
             }
             if (fullText.isBlank()) {
-                emit(GenerateChunk.Error("The model returned an empty reply. Try again, or check the model and context size."))
+                emit(GenerateChunk.Error("The model returned an empty reply. Try again, or check the model and context size.", AppError.EmptyReply()))
             }
             emit(GenerateChunk.Done)
         } catch (e: CancellationException) {
             runCatching { conversation?.cancelProcess() }
             throw e
         } catch (e: Exception) {
-            emit(GenerateChunk.Error("On-device inference failed: ${e.message ?: e.javaClass.simpleName}"))
+            emit(GenerateChunk.Error("On-device inference failed: ${e.message ?: e.javaClass.simpleName}", AppError.InferenceFailed(e.message ?: e.javaClass.simpleName)))
             emit(GenerateChunk.Done)
         } finally {
             runCatching { conversation?.close() }
@@ -259,6 +260,11 @@ class LiteRtLmEngine(context: Context) : InferenceEngine {
         }
     }
 }
+
+/** Prepends app-side search results to the user turn when present. */
+internal fun withSearchContext(userText: String, searchContext: String?): String =
+    if (searchContext.isNullOrBlank()) userText
+    else "$searchContext\n\nThe user asks: $userText"
 
 /** Text of a LiteRT-LM message: its Text content parts joined together. */
 internal fun Message.extractText(): String {

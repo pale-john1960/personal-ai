@@ -7,6 +7,7 @@ import com.personalai.app.domain.Chat
 import com.personalai.app.domain.MemoryItem
 import com.personalai.app.domain.Message
 import com.personalai.app.domain.Persona
+import com.personalai.app.domain.Scenario
 import com.personalai.app.engine.Turn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,10 @@ class Repository(private val db: AppDatabase) {
     private val chats = db.chatDao()
     private val messages = db.messageDao()
     private val memories = db.memoryDao()
+    private val scenarios = db.scenarioDao()
+
+    /** Attachment folders are removed alongside their chat. */
+    var attachmentsRoot: java.io.File? = null
 
     // --- Models ------------------------------------------------------------
 
@@ -148,6 +153,7 @@ class Repository(private val db: AppDatabase) {
     suspend fun deleteChat(chatId: Long) = withContext(Dispatchers.IO) {
         messages.deleteForChat(chatId)
         chats.delete(chatId)
+        attachmentsRoot?.let { root -> java.io.File(root, chatId.toString()).deleteRecursively() }
     }
 
     suspend fun deleteMessage(message: Message) = withContext(Dispatchers.IO) {
@@ -156,6 +162,31 @@ class Repository(private val db: AppDatabase) {
 
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
         db.clearAllTables()
+        attachmentsRoot?.deleteRecursively()
+    }
+
+    // --- Scenarios (Scenario Maker) -----------------------------------------
+
+    fun observeScenarios(): Flow<List<Scenario>> =
+        scenarios.observeAll().map { list -> list.map { it.toDomain() } }
+
+    suspend fun saveScenario(scenario: Scenario): AppResult<Scenario> = withContext(Dispatchers.IO) {
+        appResult {
+            val title = scenario.title.trim()
+            if (title.isEmpty()) throw IllegalArgumentException("Give the scenario a name.")
+            if (scenario.framingPrompt.isBlank()) {
+                throw IllegalArgumentException("Describe how the AI should behave.")
+            }
+            val id = scenario.id.ifBlank { java.util.UUID.randomUUID().toString() }
+            scenarios.insert(
+                ScenarioEntity.from(scenario.copy(id = id, title = title, builtin = false)),
+            )
+            scenario.copy(id = id, title = title, builtin = false)
+        }
+    }
+
+    suspend fun deleteScenario(id: String) = withContext(Dispatchers.IO) {
+        scenarios.delete(id)
     }
 
     // --- Memories ------------------------------------------------------------

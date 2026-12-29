@@ -2,20 +2,25 @@ package com.personalai.app.ui
 
 import android.app.Application
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Psychology
@@ -35,19 +40,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.personalai.app.R
 import com.personalai.app.data.AppContainer
+import com.personalai.app.ui.components.ArtworkImage
+import com.personalai.app.ui.components.StatusDot
 import com.personalai.app.ui.screens.AboutScreen
 import com.personalai.app.ui.screens.ChatScreen
 import com.personalai.app.ui.screens.ChatsScreen
@@ -57,9 +74,10 @@ import com.personalai.app.ui.screens.ModelDownloadScreen
 import com.personalai.app.ui.screens.ModelEditorScreen
 import com.personalai.app.ui.screens.ModelsScreen
 import com.personalai.app.ui.screens.PersonaEditorScreen
+import com.personalai.app.ui.screens.ScenarioEditorScreen
+import com.personalai.app.ui.screens.ScenarioMakerScreen
 import com.personalai.app.ui.screens.SettingsScreen
 import com.personalai.app.ui.screens.WelcomeScreen
-import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.theme.LocalThemeSpec
 import com.personalai.app.ui.theme.PersonalAiTheme
 import kotlinx.coroutines.launch
@@ -88,24 +106,121 @@ object Routes {
     const val MEMORY = "memory"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
+    const val SCENARIO_MAKER = "scenarios"
+    const val SCENARIO_EDIT = "scenario/{scenarioId}"
 
     fun chat(chatId: Long) = "chat/$chatId"
     fun personaNew(scenarioId: String? = null) =
         if (scenarioId == null) "persona/new" else "persona/new?scenarioId=$scenarioId"
     fun persona(personaId: Long) = "persona/$personaId"
     fun model(modelId: Long) = "model/$modelId"
+    fun scenarioEdit(id: String) = "scenario/${android.net.Uri.encode(id)}"
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: AppViewModel by viewModels { AppViewModel.factory((application as PersonalAiApplication).container) }
+
+    private var locked by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             val settings by vm.settings.collectAsState()
-            PersonalAiTheme(themeId = settings.themeId) {
-                AppRoot(vm)
+            val language = AppLanguage.byTag(settings.languageTag)
+            val context = LocalContext.current
+            val localized = remember(language, context) {
+                Localization.localizedContext(context, language)
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalContext provides localized,
+                LocalLayoutDirection provides if (language.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalAppLanguage provides language,
+            ) {
+                PersonalAiTheme(themeId = settings.themeId) {
+                    Box(Modifier.fillMaxSize()) {
+                        AppRoot(vm)
+                        if (locked) {
+                            LockOverlay()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (vm.settings.value.appLockEnabled) {
+            locked = true
+            authenticate()
+        } else {
+            locked = false
+        }
+    }
+
+    /** Device credential (PIN/pattern/password) or biometrics — whatever the
+     *  user has enrolled. Uses the platform prompt, no custom PIN UI. */
+    private fun authenticate() {
+        val manager = BiometricManager.from(this)
+        val can = manager.canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+        )
+        if (can != BiometricManager.BIOMETRIC_SUCCESS) {
+            // Nothing enrolled: the toggle in Settings explains it.
+            locked = false
+            return
+        }
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    locked = false
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    // Cancel/back stays locked; the user can tap to retry.
+                    locked = true
+                }
+            },
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(getString(R.string.lock_title))
+            .setSubtitle(getString(R.string.lock_subtitle))
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            )
+            .build()
+        runCatching { prompt.authenticate(info) }.onFailure { locked = false }
+    }
+
+    @Composable
+    private fun LockOverlay() {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    Icons.Rounded.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.lock_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(20.dp))
+                TextButton(onClick = { authenticate() }) {
+                    Text(stringResource(R.string.lock_unlock))
+                }
             }
         }
     }
@@ -124,8 +239,7 @@ private fun AppRoot(vm: AppViewModel) {
         vm.events.collect { message -> snackbar.showSnackbar(message) }
     }
 
-    // System back closes the drawer when it is open (was missing).
-    BackHandler(enabled = drawerState.isOpen) {
+    androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) {
         scope.launch { drawerState.close() }
     }
 
@@ -142,7 +256,7 @@ private fun AppRoot(vm: AppViewModel) {
     ) {
         // Theme artwork backdrop behind every screen (like the mockup) —
         // screens own their window insets, so this Scaffold consumes none.
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             ArtworkImage(
                 asset = spec.backgroundAsset,
                 contentDescription = null,
@@ -150,8 +264,6 @@ private fun AppRoot(vm: AppViewModel) {
                     .fillMaxSize()
                     .alpha(0.85f),
             )
-            // Adaptive scrim: artwork stays visible but every theme's text
-            // (light or dark scheme) stays readable on top of it.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -170,123 +282,144 @@ private fun AppRoot(vm: AppViewModel) {
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             ) { padding ->
-            NavHost(
-                navController = nav,
-                startDestination = if (settings.welcomeSeen) Routes.CHATS else Routes.WELCOME,
-                modifier = Modifier.padding(padding),
-            ) {
-                composable(Routes.WELCOME) {
-                    WelcomeScreen(
-                        onGetStarted = {
-                            vm.updateSettings { it.copy(welcomeSeen = true) }
-                            nav.navigate(Routes.CHATS) {
-                                popUpTo(Routes.WELCOME) { inclusive = true }
+                NavHost(
+                    navController = nav,
+                    startDestination = if (settings.welcomeSeen) Routes.CHATS else Routes.WELCOME,
+                    modifier = Modifier.padding(padding),
+                ) {
+                    composable(Routes.WELCOME) {
+                        WelcomeScreen(
+                            onGetStarted = {
+                                vm.updateSettings { it.copy(welcomeSeen = true) }
+                                nav.navigate(Routes.CHATS) {
+                                    popUpTo(Routes.WELCOME) { inclusive = true }
+                                }
+                            },
+                            onSettings = { nav.navigate(Routes.SETTINGS) },
+                        )
+                    }
+                    composable(Routes.CHATS) {
+                        ChatsScreen(
+                            vm = vm,
+                            onOpenChat = { nav.navigate(Routes.chat(it)) },
+                            onExplore = { nav.navigate(Routes.EXPLORE) },
+                            onMemory = { nav.navigate(Routes.MEMORY) },
+                            onSettings = { nav.navigate(Routes.SETTINGS) },
+                            onNewChat = { nav.navigate(Routes.EXPLORE) },
+                            onOpenDrawer = { scope.launch { drawerState.open() } },
+                        )
+                    }
+                    composable(Routes.EXPLORE) {
+                        ExploreScreen(
+                            vm = vm,
+                            onOpenChat = { nav.navigate(Routes.chat(it)) },
+                            onCreatePersona = { scenarioId -> nav.navigate(Routes.personaNew(scenarioId)) },
+                            onEditPersona = { nav.navigate(Routes.persona(it)) },
+                            onScenarioMaker = { nav.navigate(Routes.SCENARIO_MAKER) },
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
+                    composable(
+                        Routes.CHAT,
+                        arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
+                    ) { entry ->
+                        val chatId = entry.arguments?.getLong("chatId") ?: return@composable
+                        ChatScreen(
+                            vm = vm,
+                            chatId = chatId,
+                            onBack = { nav.popBackStack() },
+                            onEditPersona = { nav.navigate(Routes.persona(it)) },
+                            onOpenDrawer = { scope.launch { drawerState.open() } },
+                            onOpenModels = { nav.navigate(Routes.MODELS) },
+                        )
+                    }
+                    composable(
+                        Routes.PERSONA_NEW,
+                        arguments = listOf(
+                            navArgument("scenarioId") {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
                             }
-                        },
-                        onSettings = { nav.navigate(Routes.SETTINGS) },
-                    )
+                        ),
+                    ) { entry ->
+                        PersonaEditorScreen(
+                            vm = vm,
+                            personaId = null,
+                            initialScenarioId = entry.arguments?.getString("scenarioId"),
+                            onDone = { nav.popBackStack() },
+                        )
+                    }
+                    composable(
+                        Routes.PERSONA_EDIT,
+                        arguments = listOf(navArgument("personaId") { type = NavType.LongType }),
+                    ) { entry ->
+                        PersonaEditorScreen(
+                            vm = vm,
+                            personaId = entry.arguments?.getLong("personaId") ?: return@composable,
+                            initialScenarioId = null,
+                            onDone = { nav.popBackStack() },
+                        )
+                    }
+                    composable(Routes.MODELS) {
+                        ModelsScreen(
+                            vm = vm,
+                            onBack = { nav.popBackStack() },
+                            onAddModel = { nav.navigate(Routes.MODEL_ADD) },
+                            onEditModel = { nav.navigate(Routes.model(it)) },
+                            onDownloadModel = { nav.navigate(Routes.MODEL_DOWNLOAD) },
+                        )
+                    }
+                    composable(Routes.MODEL_DOWNLOAD) {
+                        ModelDownloadScreen(vm = vm, onBack = { nav.popBackStack() })
+                    }
+                    composable(Routes.MODEL_ADD) {
+                        ModelEditorScreen(
+                            vm = vm,
+                            modelId = null,
+                            onDone = { nav.popBackStack() },
+                        )
+                    }
+                    composable(
+                        Routes.MODEL_EDIT,
+                        arguments = listOf(navArgument("modelId") { type = NavType.LongType }),
+                    ) { entry ->
+                        ModelEditorScreen(
+                            vm = vm,
+                            modelId = entry.arguments?.getLong("modelId") ?: return@composable,
+                            onDone = { nav.popBackStack() },
+                        )
+                    }
+                    composable(Routes.MEMORY) {
+                        MemoryScreen(vm = vm, onBack = { nav.popBackStack() })
+                    }
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(vm = vm, onBack = { nav.popBackStack() })
+                    }
+                    composable(Routes.ABOUT) {
+                        AboutScreen(onBack = { nav.popBackStack() })
+                    }
+                    composable(Routes.SCENARIO_MAKER) {
+                        ScenarioMakerScreen(
+                            vm = vm,
+                            onBack = { nav.popBackStack() },
+                            onEdit = { nav.navigate(Routes.scenarioEdit(it)) },
+                            onCreate = { nav.navigate(Routes.scenarioEdit("new")) },
+                        )
+                    }
+                    composable(
+                        Routes.SCENARIO_EDIT,
+                        arguments = listOf(navArgument("scenarioId") { type = NavType.StringType }),
+                    ) { entry ->
+                        ScenarioEditorScreen(
+                            vm = vm,
+                            scenarioId = entry.arguments?.getString("scenarioId")?.let {
+                                if (it == "new") null else android.net.Uri.decode(it)
+                            },
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
                 }
-                composable(Routes.CHATS) {
-                    ChatsScreen(
-                        vm = vm,
-                        onOpenChat = { nav.navigate(Routes.chat(it)) },
-                        onExplore = { nav.navigate(Routes.EXPLORE) },
-                        onMemory = { nav.navigate(Routes.MEMORY) },
-                        onSettings = { nav.navigate(Routes.SETTINGS) },
-                        onNewChat = { nav.navigate(Routes.EXPLORE) },
-                        onOpenDrawer = { scope.launch { drawerState.open() } },
-                    )
-                }
-                composable(Routes.EXPLORE) {
-                    ExploreScreen(
-                        vm = vm,
-                        onOpenChat = { nav.navigate(Routes.chat(it)) },
-                        onCreatePersona = { scenarioId -> nav.navigate(Routes.personaNew(scenarioId)) },
-                        onEditPersona = { nav.navigate(Routes.persona(it)) },
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-                composable(
-                    Routes.CHAT,
-                    arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
-                ) { entry ->
-                    val chatId = entry.arguments?.getLong("chatId") ?: return@composable
-                    ChatScreen(
-                        vm = vm,
-                        chatId = chatId,
-                        onBack = { nav.popBackStack() },
-                        onEditPersona = { nav.navigate(Routes.persona(it)) },
-                        onOpenDrawer = { scope.launch { drawerState.open() } },
-                        onOpenModels = { nav.navigate(Routes.MODELS) },
-                    )
-                }
-                composable(
-                    Routes.PERSONA_NEW,
-                    arguments = listOf(
-                        navArgument("scenarioId") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        }
-                    ),
-                ) { entry ->
-                    PersonaEditorScreen(
-                        vm = vm,
-                        personaId = null,
-                        initialScenarioId = entry.arguments?.getString("scenarioId"),
-                        onDone = { nav.popBackStack() },
-                    )
-                }
-                composable(
-                    Routes.PERSONA_EDIT,
-                    arguments = listOf(navArgument("personaId") { type = NavType.LongType }),
-                ) { entry ->
-                    PersonaEditorScreen(
-                        vm = vm,
-                        personaId = entry.arguments?.getLong("personaId") ?: return@composable,
-                        initialScenarioId = null,
-                        onDone = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.MODELS) {
-                    ModelsScreen(
-                        vm = vm,
-                        onBack = { nav.popBackStack() },
-                        onAddModel = { nav.navigate(Routes.MODEL_ADD) },
-                        onEditModel = { nav.navigate(Routes.model(it)) },
-                        onDownloadModel = { nav.navigate(Routes.MODEL_DOWNLOAD) },
-                    )
-                }
-                composable(Routes.MODEL_DOWNLOAD) {
-                    ModelDownloadScreen(vm = vm, onBack = { nav.popBackStack() })
-                }
-                composable(Routes.MODEL_ADD) {
-                    ModelEditorScreen(
-                        vm = vm,
-                        modelId = null,
-                        onDone = { nav.popBackStack() },
-                    )
-                }
-                composable(
-                    Routes.MODEL_EDIT,
-                    arguments = listOf(navArgument("modelId") { type = NavType.LongType }),
-                ) { entry ->
-                    ModelEditorScreen(
-                        vm = vm,
-                        modelId = entry.arguments?.getLong("modelId") ?: return@composable,
-                        onDone = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.MEMORY) {
-                    MemoryScreen(vm = vm, onBack = { nav.popBackStack() })
-                }
-                composable(Routes.SETTINGS) {
-                    SettingsScreen(vm = vm, onBack = { nav.popBackStack() })
-                }
-                composable(Routes.ABOUT) {
-                    AboutScreen(onBack = { nav.popBackStack() })
-                }
-            }
             }
         }
     }
@@ -301,8 +434,6 @@ private fun AppDrawerContent(
     val chats by vm.chats.collectAsState()
     val personas by vm.personas.collectAsState()
 
-    // Header: the most recent persona (or the favourite) with an "Online" dot,
-    // mirroring the reference mockup's drawer.
     val headerPersona = remember(chats, personas) {
         val latestChat = chats.firstOrNull()
         personas.firstOrNull { it.id == latestChat?.personaId }
@@ -310,7 +441,7 @@ private fun AppDrawerContent(
             ?: personas.firstOrNull()
     }
 
-    androidx.compose.foundation.layout.Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.padding(16.dp)) {
         headerPersona?.let { persona ->
             com.personalai.app.ui.components.PersonaAvatar(
                 name = persona.name,
@@ -323,18 +454,19 @@ private fun AppDrawerContent(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            com.personalai.app.ui.components.StatusDot(text = "Online")
+            StatusDot(text = stringResource(R.string.drawer_online))
         }
         androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
     }
 
     val entries = listOf(
-        DrawerEntry("New Chat", Icons.Rounded.Add, Routes.EXPLORE),
-        DrawerEntry("My Companions", Icons.Rounded.Pets, Routes.EXPLORE),
-        DrawerEntry("Model Manager", Icons.Rounded.Memory, Routes.MODELS),
-        DrawerEntry("Memory", Icons.Rounded.Psychology, Routes.MEMORY),
-        DrawerEntry("Settings", Icons.Rounded.Settings, Routes.SETTINGS),
-        DrawerEntry("About", Icons.Rounded.Info, Routes.ABOUT),
+        DrawerEntry(stringResource(R.string.nav_new_chat), Icons.Rounded.Add, Routes.EXPLORE),
+        DrawerEntry(stringResource(R.string.nav_companions), Icons.Rounded.Pets, Routes.EXPLORE),
+        DrawerEntry(stringResource(R.string.nav_models), Icons.Rounded.Memory, Routes.MODELS),
+        DrawerEntry(stringResource(R.string.nav_memory), Icons.Rounded.Psychology, Routes.MEMORY),
+        DrawerEntry(stringResource(R.string.nav_scenarios), Icons.Rounded.Add, Routes.SCENARIO_MAKER),
+        DrawerEntry(stringResource(R.string.nav_settings), Icons.Rounded.Settings, Routes.SETTINGS),
+        DrawerEntry(stringResource(R.string.nav_about), Icons.Rounded.Info, Routes.ABOUT),
     )
     entries.forEach { entry ->
         NavigationDrawerItem(
@@ -351,13 +483,14 @@ private fun AppDrawerContent(
     TextButton(
         onClick = {
             close()
-            vm.notify(
-                "Import/Export arrives in a later phase — memories export lives on the Memory screen."
-            )
+            vm.notify(R.string.nav_import_export_notice)
         },
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Icon(Icons.Rounded.IosShare, contentDescription = null)
-        Text("Import / Export", modifier = Modifier.padding(start = 12.dp))
+        Text(
+            stringResource(R.string.nav_import_export),
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }

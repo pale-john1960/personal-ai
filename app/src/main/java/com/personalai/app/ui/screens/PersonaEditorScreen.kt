@@ -1,6 +1,6 @@
 package com.personalai.app.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -23,10 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,29 +47,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.personalai.app.R
 import com.personalai.app.domain.AVATAR_OPTIONS
 import com.personalai.app.domain.BACKGROUND_OPTIONS
-import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.Persona
+import com.personalai.app.domain.ResponseLanguage
 import com.personalai.app.domain.SUGGESTED_TRAITS
 import com.personalai.app.domain.Scenario
 import com.personalai.app.domain.TONES
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.ArtworkImage
+import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.components.TraitChip
-import com.personalai.app.ui.theme.LocalThemeSpec
 
 /**
  * The AI Profile / persona editor — ONE shared personality tweaker used in
- * both places the owner asked for: the creation flow and the AI Profile
- * screen for an existing persona. Fields: avatar, name, tagline,
- * personality chips, description (0/500), tone, scenario, system prompt,
- * custom greeting, and the **link to exactly one model** — many personas
- * can share a model; a persona can be re-pointed at any time.
+ * both the creation flow and the AI Profile screen. Fields: avatar, name,
+ * tagline, personality chips, description, tone, scenario, system prompt,
+ * custom greeting, the **link to exactly one model**, the reply language,
+ * and the exact scenario prompt this companion receives (view/edit/reset).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,7 +82,8 @@ fun PersonaEditorScreen(
 ) {
     val models by vm.models.collectAsState()
     val personas by vm.personas.collectAsState()
-    val spec = LocalThemeSpec.current
+    val scenarios by vm.scenarios.collectAsState()
+    val settings by vm.settings.collectAsState()
 
     val existing = personas.firstOrNull { it.id == personaId }
 
@@ -100,10 +100,16 @@ fun PersonaEditorScreen(
     var avatarAsset by remember { mutableStateOf(existing?.avatarAsset) }
     var backgroundAsset by remember { mutableStateOf(existing?.backgroundAsset) }
     var modelId by remember { mutableStateOf(existing?.modelId) }
+    var responseLanguage by remember { mutableStateOf(existing?.responseLanguage ?: ResponseLanguage.USER) }
+    var scenarioPromptOverride by remember { mutableStateOf(existing?.scenarioPromptOverride) }
     var traitInput by remember { mutableStateOf("") }
     var avatarPicker by remember { mutableStateOf(false) }
     var bgPicker by remember { mutableStateOf(false) }
+    var promptEditor by remember { mutableStateOf(false) }
     var deleteConfirm by remember { mutableStateOf(false) }
+    var scenarioMenu by remember { mutableStateOf(false) }
+    var languageMenu by remember { mutableStateOf(false) }
+    var toneMenu by remember { mutableStateOf(false) }
 
     // Once Room emits the loaded persona (edit mode), hydrate the form.
     LaunchedEffect(existing?.id) {
@@ -112,8 +118,31 @@ fun PersonaEditorScreen(
             traits = it.personalityTraits; tone = it.tone; scenarioId = it.scenarioId
             systemPrompt = it.systemPrompt; greeting = it.greeting ?: ""
             avatarAsset = it.avatarAsset; backgroundAsset = it.backgroundAsset; modelId = it.modelId
+            responseLanguage = it.responseLanguage
+            scenarioPromptOverride = it.scenarioPromptOverride
         }
     }
+
+    val selectedScenario = scenarios.firstOrNull { it.id == scenarioId } ?: Scenario.byId(Scenario.GENERAL_ID)
+
+    fun buildPersona() = Persona(
+        id = personaId ?: 0,
+        name = name.trim(),
+        tagline = tagline.trim(),
+        description = description.trim(),
+        personalityTraits = traits,
+        tone = tone,
+        systemPrompt = systemPrompt.trim(),
+        scenarioId = scenarioId,
+        modelId = modelId,
+        avatarAsset = avatarAsset,
+        backgroundAsset = backgroundAsset,
+        greeting = greeting.trim().ifBlank { null },
+        scenarioPromptOverride = scenarioPromptOverride?.trim()?.ifBlank { null },
+        responseLanguage = responseLanguage,
+        isFavorite = existing?.isFavorite ?: false,
+        createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+    )
 
     Column(
         modifier = Modifier
@@ -130,462 +159,473 @@ fun PersonaEditorScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onDone) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
             }
             Text(
-                text = if (personaId == null) "New AI Profile" else "AI Profile",
+                text = stringResource(if (personaId == null) R.string.persona_editor_new else R.string.persona_editor_edit),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(
-                onClick = {
-                    val persona = Persona(
-                        id = personaId ?: 0,
-                        name = name,
-                        tagline = tagline,
-                        description = description,
-                        personalityTraits = traits,
-                        tone = tone,
-                        systemPrompt = systemPrompt,
-                        scenarioId = scenarioId,
-                        modelId = modelId,
-                        avatarAsset = avatarAsset,
-                        backgroundAsset = backgroundAsset,
-                        greeting = greeting.ifBlank { null },
-                        isFavorite = existing?.isFavorite ?: false,
-                    )
-                    vm.savePersona(persona) { result ->
-                        if (result is com.personalai.app.domain.AppResult.Ok) onDone()
-                    }
-                },
-                enabled = name.isNotBlank(),
-            ) {
+            IconButton(onClick = {
+                vm.savePersona(buildPersona()) { result ->
+                    if (result is com.personalai.app.domain.AppResult.Ok) onDone()
+                }
+            }) {
                 Icon(
                     Icons.Rounded.Check,
-                    contentDescription = "Save",
-                    tint = if (name.isNotBlank()) spec.gold
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentDescription = stringResource(R.string.save),
                 )
             }
         }
 
-        // --- Avatar ---
-        Box(
+        // --- Identity ---------------------------------------------------------
+        SectionHeader(stringResource(R.string.persona_section_identity))
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
                 PersonaAvatar(
                     name = name.ifBlank { "AI" },
                     avatarAsset = avatarAsset,
                     colorIndex = name.hashCode(),
-                    size = 108.dp,
-                    borderWidth = 2.dp,
+                    size = 72.dp,
                 )
                 Surface(
                     onClick = { avatarPicker = true },
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .size(32.dp),
+                        .size(24.dp),
                 ) {
-                    Icon(
-                        Icons.Rounded.PhotoCamera,
-                        contentDescription = "Change avatar",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.padding(7.dp),
+                    Text(
+                        stringResource(R.string.edit),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(3.dp),
                     )
                 }
             }
-        }
-        Text(
-            text = name.ifBlank { "Your new AI" },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        Text(
-            text = "Model: " + (models.firstOrNull { it.id == modelId }?.name
-                ?: "Demo engine (no model linked)"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(top = 2.dp, bottom = 12.dp),
-        )
-
-        // --- Identity (first, as it should be) ---
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { if (it.length <= 40) name = it },
-                label = { Text("Name") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = tagline,
-                onValueChange = { if (it.length <= 60) tagline = it },
-                label = { Text("Tagline (shown in the chat header)") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        // --- Personality ---
-        SectionHeader("Personality")
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                traits.forEach { trait ->
-                    TraitChip(trait, onRemove = { traits = traits - trait })
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 OutlinedTextField(
-                    value = traitInput,
-                    onValueChange = { traitInput = it },
-                    placeholder = { Text("Add a trait…") },
+                    value = name,
+                    onValueChange = { name = it.take(40) },
+                    label = { Text(stringResource(R.string.persona_name)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                IconButton(
-                    onClick = {
-                        val t = traitInput.trim()
-                        if (t.isNotEmpty() && traits.size < 8 && t !in traits) traits = traits + t
-                        traitInput = ""
-                    },
-                    enabled = traitInput.isNotBlank(),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add trait", tint = spec.gold)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SUGGESTED_TRAITS.filter { it !in traits }.take(4).forEach { suggestion ->
-                    Surface(
-                        onClick = { if (traits.size < 8) traits = traits + suggestion },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    ) {
-                        Text(
-                            "+ $suggestion",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = description,
-                onValueChange = { if (it.length <= 500) description = it },
-                label = { Text("About your AI") },
-                supportingText = { Text("${description.length}/500") },
-                minLines = 3,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            // Tone dropdown
-            var toneExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = toneExpanded,
-                onExpandedChange = { toneExpanded = it },
-            ) {
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
+                    value = tagline,
+                    onValueChange = { tagline = it.take(90) },
+                    label = { Text(stringResource(R.string.persona_tagline)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it.take(500) },
+            label = { Text(stringResource(R.string.persona_description)) },
+            supportingText = { Text("${description.length}/500") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            minLines = 3,
+        )
+
+        SectionHeader(stringResource(R.string.persona_section_personality))
+        FlowChips(
+            items = traits,
+            onRemove = { traits = traits - it },
+            suggested = SUGGESTED_TRAITS,
+            onAdd = { if (it.isNotBlank() && it !in traits) traits = traits + it },
+        )
+
+        // --- Scenario + model + language ---------------------------------------
+        SectionHeader(stringResource(R.string.persona_section_behaviour))
+        GlassCard(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                ExposedDropdown(
+                    label = stringResource(R.string.persona_scenario),
+                    value = selectedScenario.title,
+                    expanded = scenarioMenu,
+                    onExpanded = { scenarioMenu = it },
+                    options = scenarios.map { it.id to it.title },
+                    onSelect = { id ->
+                        scenarioId = id
+                        scenarioPromptOverride = null
+                    },
+                )
+                ExposedDropdown(
+                    label = stringResource(R.string.persona_tone),
                     value = tone,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Tone") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(toneExpanded) },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(),
+                    expanded = toneMenu,
+                    onExpanded = { toneMenu = it },
+                    options = TONES.map { it to it },
+                    onSelect = { tone = it },
                 )
-                ExposedDropdownMenu(
-                    expanded = toneExpanded,
-                    onDismissRequest = { toneExpanded = false },
-                ) {
-                    TONES.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option) },
-                            onClick = {
-                                tone = option
-                                toneExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
-
-            // Scenario dropdown
-            var scenarioExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = scenarioExpanded,
-                onExpandedChange = { scenarioExpanded = it },
-            ) {
-                OutlinedTextField(
-                    value = Scenario.byId(scenarioId).title,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Scenario") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(scenarioExpanded) },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(),
-                )
-                ExposedDropdownMenu(
-                    expanded = scenarioExpanded,
-                    onDismissRequest = { scenarioExpanded = false },
-                ) {
-                    Scenario.ALL.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text("${option.title} — ${option.tagline}") },
-                            onClick = {
-                                scenarioId = option.id
-                                scenarioExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
-
-            // Model link dropdown — the persona ↔ model binding
-            var modelExpanded by remember { mutableStateOf(false) }
-            val modelLabel = models.firstOrNull { it.id == modelId }?.name
-                ?: "Demo engine (no model)"
-            ExposedDropdownMenuBox(
-                expanded = modelExpanded,
-                onExpandedChange = { modelExpanded = it },
-            ) {
-                OutlinedTextField(
-                    value = modelLabel,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Linked model") },
-                    supportingText = {
-                        Text("Multiple personas can share one model; re-link any time.")
+                ExposedDropdown(
+                    label = stringResource(R.string.persona_reply_language),
+                    value = languageLabel(responseLanguage),
+                    expanded = languageMenu,
+                    onExpanded = { languageMenu = it },
+                    options = ResponseLanguage.entries.map { it.name to languageLabel(it) },
+                    onSelect = { id ->
+                        responseLanguage = runCatching { ResponseLanguage.valueOf(id) }
+                            .getOrDefault(ResponseLanguage.USER)
                     },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(modelExpanded) },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(),
                 )
-                ExposedDropdownMenu(
-                    expanded = modelExpanded,
-                    onDismissRequest = { modelExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Demo engine (no model)") },
-                        onClick = {
-                            modelId = null
-                            modelExpanded = false
-                        },
-                    )
-                    models.forEach { model: AiModel ->
-                        DropdownMenuItem(
-                            text = { Text(model.name) },
-                            onClick = {
-                                modelId = model.id
-                                modelExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
 
-            // Chat background picker entry
-            Surface(
-                onClick = { bgPicker = true },
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+                // Model link: many personas can share one model.
+                val linkedName = models.firstOrNull { it.id == modelId }?.name
+                    ?: stringResource(R.string.persona_model_none)
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ArtworkImage(
-                        asset = backgroundAsset ?: (LocalThemeSpec.current.backgroundAsset ?: "welcome_sakura_night.webp"),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(width = 72.dp, height = 48.dp)
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
-                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Chat background", style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.persona_model), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            backgroundAsset?.removeSuffix(".webp")?.replace('_', ' ')
-                                ?: "Follows the active theme",
-                            style = MaterialTheme.typography.labelSmall,
+                            linkedName,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(
-                        Icons.Rounded.PhotoCamera,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                    TextButton(onClick = { modelId = null }) { Text(stringResource(R.string.persona_model_unlink)) }
+                }
+                if (models.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(models, key = { it.id }) { model ->
+                            Surface(
+                                onClick = { modelId = model.id },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (model.id == modelId) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                },
+                            ) {
+                                Text(
+                                    text = model.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // The exact scenario prompt this companion receives.
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.persona_scenario_prompt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(R.string.persona_scenario_prompt_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Surface(
+                    onClick = { promptEditor = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = effectivePrompt(vm, existing, selectedScenario, scenarioPromptOverride),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 4,
+                        modifier = Modifier.padding(10.dp),
                     )
                 }
-            }
-
-            OutlinedTextField(
-                value = systemPrompt,
-                onValueChange = { systemPrompt = it },
-                label = { Text("System prompt (this AI's own voice)") },
-                supportingText = {
-                    Text("Combined with your global prompt and the scenario framing.")
-                },
-                minLines = 3,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = greeting,
-                onValueChange = { greeting = it },
-                label = { Text("Custom greeting (optional)") },
-                supportingText = { Text("Replaces the scenario's opening line in new chats.") },
-                minLines = 2,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (personaId != null) {
-                Spacer(Modifier.height(4.dp))
-                TextButton(onClick = { deleteConfirm = true }) {
-                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Delete this AI and its chats")
+                TextButton(onClick = { promptEditor = true }) {
+                    Text(stringResource(R.string.persona_scenario_prompt_edit))
                 }
             }
-            Spacer(Modifier.height(32.dp))
         }
+
+        SectionHeader(stringResource(R.string.persona_section_prompt))
+        OutlinedTextField(
+            value = systemPrompt,
+            onValueChange = { systemPrompt = it },
+            label = { Text(stringResource(R.string.persona_system_prompt)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            minLines = 4,
+        )
+        OutlinedTextField(
+            value = greeting,
+            onValueChange = { greeting = it },
+            label = { Text(stringResource(R.string.persona_greeting)) },
+            supportingText = { Text(stringResource(R.string.persona_greeting_help)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            minLines = 2,
+        )
+
+        if (existing != null) {
+            Spacer(Modifier.height(16.dp))
+            TextButton(
+                onClick = { deleteConfirm = true },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                Icon(Icons.Rounded.Delete, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.persona_delete), color = MaterialTheme.colorScheme.error)
+            }
+        }
+        Spacer(Modifier.height(32.dp))
     }
 
-    // --- Avatar picker dialog ---
     if (avatarPicker) {
         AlertDialog(
             onDismissRequest = { avatarPicker = false },
-            title = { Text("Choose an avatar") },
+            title = { Text(stringResource(R.string.persona_pick_avatar)) },
             text = {
-                Column {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(listOf<String?>(null) + AVATAR_OPTIONS.map { it.file }) { file ->
-                            Surface(
-                                onClick = {
-                                    avatarAsset = file
-                                    avatarPicker = false
-                                },
-                                shape = CircleShape,
-                                border = if (avatarAsset == file) {
-                                    androidx.compose.foundation.BorderStroke(
-                                        2.dp, LocalThemeSpec.current.gold,
-                                    )
-                                } else null,
-                            ) {
-                                PersonaAvatar(
-                                    name = name.ifBlank { "AI" },
-                                    avatarAsset = file,
-                                    colorIndex = name.hashCode(),
-                                    size = 56.dp,
-                                )
-                            }
-                        }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(AVATAR_OPTIONS, key = { it.file }) { option ->
+                        PersonaAvatar(
+                            name = option.label,
+                            avatarAsset = option.file,
+                            colorIndex = option.label.hashCode(),
+                            size = 56.dp,
+                            modifier = Modifier.clickable {
+                                avatarAsset = option.file
+                                avatarPicker = false
+                            },
+                        )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Original artwork generated for this project — 15 portraits, " +
-                            "or the coloured-initial fallback.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { avatarPicker = false }) { Text("Done") }
+                TextButton(onClick = {
+                    avatarAsset = null
+                    avatarPicker = false
+                }) { Text(stringResource(R.string.persona_avatar_default)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { avatarPicker = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
 
-    // --- Background picker (chat cover) ---
     if (bgPicker) {
         AlertDialog(
             onDismissRequest = { bgPicker = false },
-            title = { Text("Chat background") },
+            title = { Text(stringResource(R.string.persona_pick_background)) },
             text = {
-                Column {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(listOf<String?>(null) + BACKGROUND_OPTIONS) { file ->
-                            Surface(
-                                onClick = {
-                                    backgroundAsset = file
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(BACKGROUND_OPTIONS, key = { it }) { asset ->
+                        ArtworkImage(
+                            asset = asset,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    backgroundAsset = asset
                                     bgPicker = false
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                border = if (backgroundAsset == file) {
-                                    androidx.compose.foundation.BorderStroke(2.dp, LocalThemeSpec.current.gold)
-                                } else null,
-                            ) {
-                                ArtworkImage(
-                                    asset = file ?: "welcome_sakura_night.webp",
-                                    contentDescription = if (file == null) "Theme default" else null,
-                                    modifier = Modifier
-                                        .size(width = 92.dp, height = 64.dp)
-                                        .clip(RoundedCornerShape(14.dp)),
-                                    fallback = {
-                                        Box(
-                                            Modifier
-                                                .size(width = 92.dp, height = 64.dp)
-                                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        )
-                                    },
-                                )
-                            }
-                        }
+                        )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "First tile = follow the active theme. Used as the chat screen cover.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { bgPicker = false }) { Text("Done") }
+                TextButton(onClick = {
+                    backgroundAsset = null
+                    bgPicker = false
+                }) { Text(stringResource(R.string.persona_background_theme)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { bgPicker = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
 
-    if (deleteConfirm && existing != null) {
-        AlertDialog(
-            onDismissRequest = { deleteConfirm = false },
-            title = { Text("Delete ${existing.name}?") },
-            text = { Text("All of their chats and memories will be removed too. This can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteConfirm = false
-                    vm.deletePersona(existing)
-                    onDone()
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+    if (promptEditor) {
+        ScenarioPromptDialog(
+            title = selectedScenario.title,
+            initial = scenarioPromptOverride ?: selectedScenario.framingPrompt,
+            onDismiss = { promptEditor = false },
+            onSave = { draft ->
+                scenarioPromptOverride = draft.trim().ifBlank { null }
+                promptEditor = false
+                existing?.let { vm.updateScenarioPrompt(it.id, scenarioPromptOverride) }
             },
-            dismissButton = {
-                TextButton(onClick = { deleteConfirm = false }) { Text("Cancel") }
+            onReset = {
+                scenarioPromptOverride = null
+                promptEditor = false
+                existing?.let { vm.updateScenarioPrompt(it.id, null) }
             },
         )
     }
+
+    if (deleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { deleteConfirm = false },
+            title = { Text(stringResource(R.string.persona_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.persona_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteConfirm = false
+                    existing?.let {
+                        vm.deletePersona(it)
+                        onDone()
+                    }
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirm = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun effectivePrompt(
+    vm: AppViewModel,
+    existing: Persona?,
+    scenario: Scenario,
+    override: String?,
+): String {
+    val draft = Persona(
+        name = "draft",
+        tagline = "",
+        description = "",
+        tone = "warm",
+        scenarioId = scenario.id,
+        scenarioPromptOverride = override,
+        responseLanguage = existing?.responseLanguage ?: ResponseLanguage.USER,
+    )
+    return vm.promptPreview(draft)
+}
+
+@Composable
+private fun languageLabel(language: ResponseLanguage): String = when (language) {
+    ResponseLanguage.APP -> stringResource(R.string.persona_language_app)
+    ResponseLanguage.USER -> stringResource(R.string.persona_language_user)
+    ResponseLanguage.ENGLISH -> stringResource(R.string.lang_en)
+    ResponseLanguage.JAPANESE -> stringResource(R.string.lang_ja)
+    ResponseLanguage.PERSIAN -> stringResource(R.string.lang_fa)
+    ResponseLanguage.CHINESE_SIMPLIFIED -> stringResource(R.string.lang_zh_cn)
+    ResponseLanguage.CHINESE_TRADITIONAL -> stringResource(R.string.lang_zh_tw)
+}
+
+@Composable
+private fun FlowChips(
+    items: List<String>,
+    onRemove: (String) -> Unit,
+    suggested: List<String>,
+    onAdd: (String) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        if (items.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(items, key = { it }) { trait ->
+                    TraitChip(text = trait, onRemove = { onRemove(trait) })
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.persona_traits_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(suggested.filter { it !in items }, key = { it }) { trait ->
+                TraitChip(text = "+ $trait", onClick = { onAdd(trait) })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExposedDropdown(
+    label: String,
+    value: String,
+    expanded: Boolean,
+    onExpanded: (Boolean) -> Unit,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit,
+) {
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = onExpanded,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable, enabled = true)
+                .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpanded(false) },
+        ) {
+            options.forEach { (id, title) ->
+                DropdownMenuItem(
+                    text = { Text(title) },
+                    onClick = {
+                        onSelect(id)
+                        onExpanded(false)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScenarioPromptDialog(
+    title: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    onReset: () -> Unit,
+) {
+    var draft by remember(title) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.persona_scenario_prompt_editor, title)) },
+        text = {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 8,
+                maxLines = 14,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(draft) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onReset) { Text(stringResource(R.string.persona_scenario_prompt_reset)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
 }

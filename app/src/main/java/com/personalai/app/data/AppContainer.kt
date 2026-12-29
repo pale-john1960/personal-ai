@@ -14,4 +14,9 @@ class AppContainer(context: Context) {
     val repository: Repository = Repository(database)
     val settingsStore: SettingsStore = SettingsStore(appContext)
     val engineRouter: EngineRouter = EngineRouter(appContext)
+    val attachments: AttachmentStore = AttachmentStore(appContext)
+
+    init {
+        repository.attachmentsRoot = attachments.root
+    }
 }

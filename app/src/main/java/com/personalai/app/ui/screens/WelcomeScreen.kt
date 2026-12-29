@@ -35,8 +35,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.theme.LocalThemeSpec
+import com.personalai.app.R
 
 /** Welcome / onboarding — mirrors the reference mockup: full-bleed theme
  *  artwork, neon-cat logo, feature line, gold Get Started + Settings. */
@@ -49,7 +51,7 @@ fun WelcomeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         ArtworkImage(
             asset = spec.backgroundAsset ?: "welcome_sakura_night.webp",
-            contentDescription = "Theme artwork",
+            contentDescription = stringResource(R.string.welcome_artwork),
             modifier = Modifier.fillMaxSize(),
             fallback = {
                 Box(
@@ -90,7 +92,7 @@ fun WelcomeScreen(
             ) {
                 ArtworkImage(
                     asset = "app_cat_logo.webp",
-                    contentDescription = "App logo",
+                    contentDescription = stringResource(R.string.welcome_logo),
                     modifier = Modifier.size(96.dp),
                 )
             }
@@ -104,17 +106,17 @@ fun WelcomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Your AI friend, always with you",
+                text = stringResource(R.string.welcome_tagline),
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.92f),
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FeatureWord(Icons.Rounded.Forum, "Chat")
-                FeatureWord(Icons.Rounded.Explore, "Explore")
-                FeatureWord(Icons.Rounded.Edit, "Create")
-                FeatureWord(Icons.Rounded.Lightbulb, "Be Inspired")
+                FeatureWord(Icons.Rounded.Forum, stringResource(R.string.welcome_chat))
+                FeatureWord(Icons.Rounded.Explore, stringResource(R.string.welcome_explore))
+                FeatureWord(Icons.Rounded.Edit, stringResource(R.string.welcome_create))
+                FeatureWord(Icons.Rounded.Lightbulb, stringResource(R.string.welcome_inspired))
             }
 
             Spacer(Modifier.weight(1f))
@@ -130,7 +132,7 @@ fun WelcomeScreen(
                     contentColor = Color(0xFF221433),
                 ),
             ) {
-                Text("Get Started", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.get_started), fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
@@ -140,7 +142,7 @@ fun WelcomeScreen(
                     .height(52.dp),
                 shape = RoundedCornerShape(26.dp),
             ) {
-                Text("Settings", color = Color.White, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.nav_settings), color = Color.White, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(32.dp))
         }

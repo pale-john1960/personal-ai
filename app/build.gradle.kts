@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Release signing: reads keystore.properties (gitignored) at the repo root.
+// The owner keeps the .jks and credentials; CI can inject the same file.
+val keystoreProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }
+        ?.inputStream()?.use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,8 +22,8 @@ android {
         applicationId = "com.personalai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Practical ABIs: physical devices (arm64) + emulators (x86_64).
@@ -23,10 +32,22 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (keystoreProps.getProperty("storeFile") != null) {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -40,6 +61,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
@@ -70,6 +92,8 @@ dependencies {
     implementation(libs.androidx.datastore)
 
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
 
     // On-device inference (LiteRT-LM). Pinned exactly — upgrades are deliberate, tested steps.
     implementation(libs.litertlm.android)

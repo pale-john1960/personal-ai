@@ -1,9 +1,19 @@
 package com.personalai.app.ui.screens
 
+import android.Manifest
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +24,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,33 +32,34 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -58,6 +68,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,34 +76,35 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.personalai.app.domain.ChatDirection
+import com.personalai.app.R
 import com.personalai.app.domain.Message
 import com.personalai.app.domain.MessageKind
 import com.personalai.app.domain.MessageRole
-import com.personalai.app.domain.Persona
-import com.personalai.app.domain.ResolvedDirection
-import com.personalai.app.domain.TextDirectionDetector
+import com.personalai.app.domain.Scenario
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.ArtworkImage
 import com.personalai.app.ui.components.FaintArtworkBackground
-import com.personalai.app.ui.components.RichMessageText
 import com.personalai.app.ui.components.PersonaAvatar
+import com.personalai.app.ui.components.RichMessageText
 import com.personalai.app.ui.components.StatusDot
-import com.personalai.app.ui.theme.LocalThemeSpec
-import com.personalai.app.util.formatMessageTime
 import kotlinx.coroutines.launch
 
-/** The chat screen — mirrors the reference mockup: persona header with
- *  engine status, glass bubbles over faint theme artwork, streaming replies,
- *  Game Maker choice chips, capability-gated composer (+ attach, dictation,
- *  image generation), per-message RTL/LTR auto-direction. */
+/**
+ * One conversation. Streams the live reply per chat (never into another
+ * conversation), shows model-suggested choices under every Game Maker answer,
+ * renders rich Markdown, and keeps images, copy buttons and a scroll-to-latest
+ * button in reach.
+ */
 @Composable
 fun ChatScreen(
     vm: AppViewModel,
@@ -102,19 +114,17 @@ fun ChatScreen(
     onOpenDrawer: () -> Unit,
     onOpenModels: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val spec = LocalThemeSpec.current
-
-    LaunchedEffect(chatId) { vm.openChat(chatId) }
-
     val messages by vm.messages.collectAsState()
     val personas by vm.personas.collectAsState()
     val chats by vm.chats.collectAsState()
-    val generating by vm.generating.collectAsState()
-    val streamingText by vm.streamingText.collectAsState()
-    val streamingImage by vm.streamingImage.collectAsState()
-    val pendingChoices by vm.pendingChoices.collectAsState()
+    val generations by vm.generations.collectAsState()
+    val settings by vm.settings.collectAsState()
     val engineStatus by vm.engineStatus.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val generation = generations[chatId]
+    val generating = generation != null
 
     val chat = chats.firstOrNull { it.id == chatId }
     val persona = personas.firstOrNull { it.id == chat?.personaId }
@@ -124,23 +134,38 @@ fun ChatScreen(
 
     var input by remember { mutableStateOf("") }
     var attachMenu by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var useSearch by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     var exportDialog by remember { mutableStateOf<String?>(null) }
-    var pendingImage by remember { mutableStateOf<String?>(null) }
     var imageDialog by remember { mutableStateOf(false) }
+    var pendingImage by remember { mutableStateOf<String?>(null) }
+    var pendingFile by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var imagePreview by remember { mutableStateOf<String?>(null) }
 
     val listState = rememberLazyListState()
-    // Auto-scroll when messages grow or streaming starts.
-    LaunchedEffect(messages.size, streamingText != null) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
+
+    fun scrollToLatest() {
+        scope.launch {
+            val last = messages.size - 1
+            if (last >= 0) listState.animateScrollToItem(last)
+        }
+    }
+
+    // Scroll when a reply STARTS and when it ENDS — not on every token, so
+    // the user can scroll up to read while the model keeps typing.
+    LaunchedEffect(generating) {
+        if (settings.autoScrollEnabled) scrollToLatest()
+    }
+    LaunchedEffect(messages.size) {
+        if (settings.autoScrollEnabled) scrollToLatest()
     }
 
     // Dictation: runtime RECORD_AUDIO permission, then platform
     // SpeechRecognizer → plain text message (app code).
-    var speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+    val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
+        putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.chat_dictate))
     }
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -155,44 +180,37 @@ fun ChatScreen(
     ) { granted ->
         if (granted) {
             runCatching { speechLauncher.launch(speechIntent) }
-                .onFailure { vm.notify("Dictation isn't available on this device.") }
+                .onFailure { vm.notify(R.string.chat_notice_dictation_unavailable) }
         } else {
-            vm.notify("Microphone permission is needed for dictation — grant it in app settings.")
+            vm.notify(R.string.chat_notice_mic_needed)
         }
     }
 
     fun startDictation() {
         val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-            context, android.Manifest.permission.RECORD_AUDIO
+            context, Manifest.permission.RECORD_AUDIO
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted) {
             runCatching { speechLauncher.launch(speechIntent) }
-                .onFailure { vm.notify("Dictation isn't available on this device.") }
+                .onFailure { vm.notify(R.string.chat_notice_dictation_unavailable) }
         } else {
-            micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    var pendingFile by remember { mutableStateOf<Pair<String, String>?>(null) }
-
-    // Ask Image: picked image is copied to cache (a real path the engine
-    // can open) and sent with the next message to vision models.
+    // Ask Image: the picked photo is copied into app storage so it can be
+    // shown again in the chat history (and cleaned up with the chat).
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val copied = runCatching {
-                val dest = java.io.File(context.cacheDir, "ask_image_${System.currentTimeMillis()}.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    java.io.FileOutputStream(dest).use { output -> input.copyTo(output) }
+            vm.importAttachment(uri, chatId) { path ->
+                if (path != null) {
+                    pendingImage = path
+                    vm.notify(R.string.chat_notice_image_attached)
+                } else {
+                    vm.notify(R.string.chat_notice_image_unreadable)
                 }
-                dest.absolutePath
-            }.getOrNull()
-            if (copied != null) {
-                pendingImage = copied
-                vm.notify("Image attached — type your question and send.")
-            } else {
-                vm.notify("That image couldn't be read.")
             }
         }
     }
@@ -207,7 +225,7 @@ fun ChatScreen(
                     ?.use { it.readText() }?.take(4000)
             }.getOrNull()
             if (text.isNullOrBlank()) {
-                vm.notify("That file couldn't be read as text.")
+                vm.notify(R.string.chat_notice_file_unreadable)
             } else {
                 val name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
                 pendingFile = name to text
@@ -215,589 +233,432 @@ fun ChatScreen(
         }
     }
 
-
     Box(Modifier.fillMaxSize()) {
-        FaintArtworkBackground(asset = spec.backgroundAsset)
+        FaintArtworkBackground(asset = persona?.backgroundAsset)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding(),
         ) {
-            // --- Header: persona cover (reference mockup screen 2) ---
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(148.dp),
-            ) {
-                ArtworkImage(
-                    asset = persona?.backgroundAsset ?: spec.backgroundAsset,
-                    contentDescription = "Cover artwork",
-                    modifier = Modifier.fillMaxSize(),
-                )
-                // Scrim so controls stay readable on any artwork.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                0f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f),
-                                0.45f to androidx.compose.ui.graphics.Color.Transparent,
-                                1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
-                            )
-                        )
-                )
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .padding(start = 6.dp, top = 4.dp)
-                        .clip(CircleShape)
-                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = androidx.compose.ui.graphics.Color.White,
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PersonaAvatar(
-                        name = persona?.name ?: "AI",
-                        avatarAsset = persona?.avatarAsset,
-                        colorIndex = (persona?.name ?: "").hashCode(),
-                        size = 54.dp,
-                        borderWidth = 2.dp,
-                        modifier = Modifier.clickable {
-                            persona?.let { onEditPersona(it.id) }
-                        },
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = persona?.name ?: "Chat",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            color = androidx.compose.ui.graphics.Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                persona?.let { onEditPersona(it.id) }
-                            },
-                        )
-                        Text(
-                            text = persona?.tagline?.ifBlank { null } ?: "Always here for you",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                            color = spec.gold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(onClick = onOpenModels)
-                                .padding(vertical = 2.dp),
-                        ) {
-                            if (generating) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(10.dp),
-                                    strokeWidth = 1.5.dp,
-                                    color = spec.gold,
-                                )
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            val liveLabel = if (generating) engineStatus else vm.engineLabelFor(persona)
-                            StatusDot(text = liveLabel, active = vm.isEngineReady(persona))
-                            Spacer(Modifier.width(4.dp))
-                            Icon(
-                                Icons.Rounded.Edit,
-                                contentDescription = "Manage models",
-                                modifier = Modifier.size(11.dp),
-                                tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { scope.launch { exportDialog = vm.exportTranscript(chatId) } },
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
-                    ) {
-                        Icon(
-                            Icons.Rounded.IosShare,
-                            contentDescription = "Export chat",
-                            tint = androidx.compose.ui.graphics.Color.White,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onOpenDrawer,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Menu,
-                            contentDescription = "Menu",
-                            tint = androidx.compose.ui.graphics.Color.White,
-                        )
-                    }
-                    if (persona != null) {
-                        IconButton(
-                            onClick = { onEditPersona(persona.id) },
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)),
-                        ) {
-                            Icon(
-                                Icons.Rounded.Edit,
-                                contentDescription = "AI Profile",
-                                tint = androidx.compose.ui.graphics.Color.White,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Model loading / first-token wait indicator
-            if (generating && streamingText.isNullOrBlank()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Text(
-                            text = if (engineStatus.startsWith("On-device")) "Loading model — first reply can take a while…"
-                            else "Thinking…",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        androidx.compose.material3.LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp),
-                            color = spec.gold,
-                        )
-                    }
-                }
-            }
-
-            // --- Messages ---
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(messages, key = { it.id }) { message ->
-                    MessageBubble(
-                        message = message,
-                        persona = persona,
-                        directionOverride = chat?.directionOverride ?: ChatDirection.AUTO,
-                        onRetry = { vm.retryLast() },
-                        onSpeak = { text -> vm.speak(text) },
-                        speechOutput = capabilities.speechOutput,
-                        onChoose = { vm.chooseOption(chatId, it) },
-                    )
-                }
-                if (streamingText != null || generating) {
-                    item(key = "streaming") {
-                        StreamingBubble(
-                            text = streamingText.orEmpty(),
-                            image = streamingImage,
-                            persona = persona,
-                            visible = streamingText != null,
-                        )
-                    }
-                }
-            }
-
-            // --- Choice chips (Game Maker) ---
-            val choices = if (pendingChoices.isNotEmpty()) {
-                pendingChoices
-            } else {
-                messages.lastOrNull()?.takeIf { it.choices.isNotEmpty() && !generating }?.choices
-                    ?: emptyList()
-            }
-            if (choices.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    choices.take(3).forEach { choice ->
-                        Surface(
-                            onClick = { vm.chooseOption(chatId, choice) },
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-                        ) {
-                            Text(
-                                text = choice,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // --- Pending attachment chips ---
-            if (pendingFile != null || pendingImage != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    pendingFile?.let { (name, _) ->
-                        AttachmentChip(label = "📄 $name") { pendingFile = null }
-                    }
-                    pendingImage?.let {
-                        AttachmentChip(label = "🖼 Image attached") { pendingImage = null }
-                    }
-                }
-            }
-
-            // --- Composer ---
-            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box {
-                        IconButton(onClick = { attachMenu = true }) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Attach")
-                        }
-                        DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
-                            if (capabilities.fileUpload) {
-                                DropdownMenuItem(
-                                    text = { Text("Attach text file") },
-                                    leadingIcon = { Icon(Icons.Rounded.Image, null) },
-                                    onClick = {
-                                        attachMenu = false
-                                        fileLauncher.launch(arrayOf("text/*"))
-                                    },
-                                )
-                            }
-                            if (capabilities.imageGeneration) {
-                                DropdownMenuItem(
-                                    text = { Text("Generate image") },
-                                    leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) },
-                                    onClick = {
-                                        attachMenu = false
-                                        imageDialog = true
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("Ask about an image") },
-                                leadingIcon = { Icon(Icons.Rounded.CameraAlt, null) },
-                                onClick = {
-                                    attachMenu = false
-                                    if (capabilities.visionInput) {
-                                        imagePicker.launch("image/*")
-                                    } else {
-                                        vm.notify(
-                                            "This model can't see images yet — download a vision model " +
-                                                "(Gemma 4 E2B/E4B) from Get a Model and link it."
-                                        )
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Web search") },
-                                leadingIcon = { Icon(Icons.Rounded.Language, null) },
-                                onClick = {
-                                    attachMenu = false
-                                    vm.notify("Web search needs a search-provider key — arriving in a later phase.")
-                                },
-                            )
-                        }
-                    }
-                    IconButton(onClick = { startDictation() }) {
-                        Icon(Icons.Rounded.Mic, contentDescription = "Dictate")
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        BasicTextField(
-                            value = input,
-                            onValueChange = { input = it },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            maxLines = 5,
-                            decorationBox = { inner ->
-                                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                                    if (input.isEmpty()) {
-                                        Text(
-                                            "Type a message…",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    inner()
-                                }
-                            },
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    if (generating) {
-                        IconButton(onClick = { vm.stopGeneration() }) {
-                            Icon(Icons.Rounded.Stop, contentDescription = "Stop", tint = spec.gold)
-                        }
-                    } else {
-                        IconButton(
-                            onClick = {
-                                val composed = buildString {
-                                    pendingFile?.let { (name, content) ->
-                                        append("📎 $name\n\n")
-                                        append(content.take(4000))
-                                        append("\n\n")
-                                    }
-                                    append(input)
-                                }
-                                vm.sendMessage(
-                                    chatId,
-                                    composed,
-                                    listOfNotNull(pendingImage),
-                                )
-                                input = ""
-                                pendingFile = null
-                                pendingImage = null
-                            },
-                            enabled = input.isNotBlank() || pendingImage != null,
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Send",
-                                tint = if (input.isNotBlank()) spec.gold
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // --- Export chat dialog ---
-        exportDialog?.let { transcript ->
-            AlertDialog(
-                onDismissRequest = { exportDialog = null },
-                title = { Text("Export chat") },
-                text = {
-                    androidx.compose.foundation.lazy.LazyColumn(
-                        modifier = Modifier.heightIn(max = 320.dp),
-                    ) {
-                        item {
-                            Text(
-                                transcript,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(transcript))
-                        exportDialog = null
-                        vm.notify("Chat transcript copied to clipboard.")
-                    }) { Text("Copy transcript") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { exportDialog = null }) { Text("Close") }
-                },
+            ChatHeader(
+                vm = vm,
+                persona = persona,
+                generating = generating,
+                engineStatus = engineStatus,
+                onBack = onBack,
+                onEditPersona = onEditPersona,
+                onShare = { exportDialog = "pending" },
+                onOpenModels = onOpenModels,
             )
-        }
 
-        // --- Image generation dialog ---
-        if (imageDialog) {
-            var prompt by remember { mutableStateOf("") }
-            AlertDialog(
-                onDismissRequest = { imageDialog = false },
-                title = { Text("Generate an image") },
-                text = {
-                    Column {
-                        Text(
-                            "Describe the image you want. With the demo engine you'll get a " +
-                                "labelled placeholder illustration; real generation unlocks with " +
-                                "an image-capable model.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = prompt,
-                            onValueChange = { prompt = it },
-                            placeholder = { Text("A lighthouse above a sea of clouds…") },
-                            singleLine = false,
-                            maxLines = 3,
+            Box(Modifier.weight(1f)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(messages.size, key = { messages[it].id }) { index ->
+                        val message = messages[index]
+                        MessageBubble(
+                            message = message,
+                            persona = persona,
+                            onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(vm.textForCopy(message.text))) },
+                            onSpeak = { vm.speak(message.text) },
+                            speechOutput = capabilities.speechOutput,
+                            onChoose = { vm.chooseOption(chatId, it) },
+                            onImage = { imagePreview = it },
+                            onRetry = { vm.retryLast(chatId) },
                         )
                     }
+
+                    if (generating) {
+                        item(key = "streaming") {
+                            StreamingBubble(
+                                text = generation?.text.orEmpty(),
+                                queued = generation?.queued == true,
+                                persona = persona,
+                                onDevice = vm.usesOnDeviceEngine(persona),
+                            )
+                        }
+                    }
+                }
+
+                // Scroll to latest (only when the user has scrolled up).
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !atBottom,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp),
+                ) {
+                    Surface(
+                        onClick = { scrollToLatest() },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                    ) {
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.chat_scroll_to_bottom),
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
+                }
+            }
+
+            Composer(
+                value = input,
+                onValueChange = { input = it },
+                capabilities = capabilities,
+                webSearchEnabled = settings.webSearchEnabled,
+                useSearch = useSearch,
+                onToggleSearch = { useSearch = !useSearch },
+                pendingImage = pendingImage,
+                onClearImage = { pendingImage = null },
+                pendingFile = pendingFile,
+                onClearFile = { pendingFile = null },
+                attachMenu = attachMenu,
+                onAttachMenu = { attachMenu = it },
+                onPickImage = { imagePicker.launch("image/*") },
+                onPickFile = { fileLauncher.launch(arrayOf("text/*")) },
+                onDictate = { startDictation() },
+                generating = generating,
+                onSend = {
+                    val text = input
+                    if (text.isBlank() && pendingImage == null && pendingFile == null) return@Composer
+                    val composed = buildString {
+                        pendingFile?.let { append("${it.first}:\n${it.second}\n\n") }
+                        append(text)
+                    }
+                    vm.sendMessage(
+                        chatId = chatId,
+                        text = composed,
+                        imagePaths = listOfNotNull(pendingImage),
+                        useSearch = useSearch,
+                    )
+                    input = ""
+                    pendingImage = null
+                    pendingFile = null
                 },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            imageDialog = false
-                            vm.requestImageGeneration(chatId, prompt)
-                        },
-                        enabled = prompt.isNotBlank(),
-                    ) { Text("Generate") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { imageDialog = false }) { Text("Cancel") }
-                },
+                onStop = { vm.stopGeneration(chatId) },
+                onImageGen = { imageDialog = true },
             )
         }
     }
+
+    if (imageDialog) {
+        ImageGenerationDialog(
+            onDismiss = { imageDialog = false },
+            onGenerate = { prompt ->
+                imageDialog = false
+                vm.requestImageGeneration(chatId, prompt)
+            },
+        )
+    }
+
+    exportDialog?.let { pending ->
+        var transcript by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(pending) { transcript = vm.exportTranscript(chatId) }
+        AlertDialog(
+            onDismissRequest = { exportDialog = null },
+            title = { Text(stringResource(R.string.chat_export_title)) },
+            text = {
+                Text(
+                    transcript ?: stringResource(R.string.loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 12,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    transcript?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                    vm.notify(R.string.chat_export_copied)
+                    exportDialog = null
+                }) { Text(stringResource(R.string.chat_export_copy)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { exportDialog = null }) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
+
+    imagePreview?.let { path ->
+        AlertDialog(
+            onDismissRequest = { imagePreview = null },
+            text = {
+                ArtworkImage(
+                    asset = path,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { imagePreview = null }) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
 }
 
-// ---------------------------------------------------------------------------
-// Bubbles
-// ---------------------------------------------------------------------------
+@Composable
+private fun ChatHeader(
+    vm: AppViewModel,
+    persona: com.personalai.app.domain.Persona?,
+    generating: Boolean,
+    engineStatus: String,
+    onBack: () -> Unit,
+    onEditPersona: (Long) -> Unit,
+    onShare: () -> Unit,
+    onOpenModels: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+        }
+        persona?.let {
+            PersonaAvatar(
+                name = it.name,
+                avatarAsset = it.avatarAsset,
+                colorIndex = it.name.hashCode(),
+                size = 40.dp,
+                modifier = Modifier.clickable { onEditPersona(it.id) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = it.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { onEditPersona(it.id) },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (generating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(10.dp),
+                            strokeWidth = 1.5.dp,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    val liveLabel = if (generating) engineStatus else vm.engineLabelFor(persona)
+                    StatusDot(text = liveLabel, active = vm.isEngineReady(persona))
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.chat_manage_models),
+                        modifier = Modifier
+                            .size(11.dp)
+                            .clickable { onOpenModels() },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } ?: run {
+            Text(
+                text = stringResource(R.string.chat_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        IconButton(onClick = onShare) {
+            Icon(Icons.Rounded.IosShare, contentDescription = stringResource(R.string.chat_export_title))
+        }
+    }
+}
 
 @Composable
 private fun MessageBubble(
     message: Message,
-    persona: Persona?,
-    directionOverride: ChatDirection,
-    onRetry: () -> Unit,
-    onSpeak: (String) -> Unit,
+    persona: com.personalai.app.domain.Persona?,
+    onCopy: () -> Unit,
+    onSpeak: () -> Unit,
     speechOutput: Boolean,
     onChoose: (String) -> Unit,
+    onImage: (String) -> Unit,
+    onRetry: () -> Unit,
 ) {
-    val direction = TextDirectionDetector.resolve(message.text, directionOverride)
-    val isRtl = direction == ResolvedDirection.RTL
+    val isUser = message.role == MessageRole.USER
+    val isNotice = message.kind == MessageKind.NOTICE
+    if (isNotice) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = message.text,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+        return
+    }
+    if (message.kind == MessageKind.ERROR) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            }
+        }
+        return
+    }
 
-    when (message.kind) {
-        MessageKind.NOTICE -> NoticeBubble(message.text)
-        MessageKind.ERROR -> ErrorBubble(message.text, isRtl, onRetry)
-        else -> {
-            val isUser = message.role == MessageRole.USER
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = if (isUser) 40.dp else 0.dp, end = if (isUser) 0.dp else 40.dp),
-                horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                if (!isUser) {
-                    PersonaAvatar(
-                        name = persona?.name ?: "AI",
-                        avatarAsset = persona?.avatarAsset,
-                        colorIndex = (persona?.name ?: "").hashCode(),
-                        size = 30.dp,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Column(horizontalAlignment = if (isUser) Alignment.End else Alignment.Start) {
-                    Surface(
-                        shape = RoundedCornerShape(
-                            topStart = 16.dp, topEnd = 16.dp,
-                            bottomStart = if (isUser) 16.dp else 4.dp,
-                            bottomEnd = if (isUser) 4.dp else 16.dp,
-                        ),
-                        color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.96f)
-                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                        ),
-                    ) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            message.imageAsset?.let { asset ->
-                                ArtworkImage(
-                                    asset = asset,
-                                    contentDescription = "Illustration",
-                                    modifier = Modifier
-                                        .widthIn(max = 260.dp)
-                                        .height(150.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                                )
-                                Spacer(Modifier.height(8.dp))
-                            }
-                            RichMessageText(
-                                text = message.text,
-                                color = if (isUser) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.widthIn(max = 280.dp),
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+    ) {
+        if (!isUser) {
+            PersonaAvatar(
+                name = persona?.name ?: "AI",
+                avatarAsset = persona?.avatarAsset,
+                colorIndex = (persona?.name ?: "").hashCode(),
+                size = 30.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Surface(
+            shape = if (isUser) {
+                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)
+            } else {
+                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp)
+            },
+            color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.96f)
+            else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            modifier = Modifier.widthIn(max = 300.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                // Attached photos stay visible in the history.
+                if (message.imagePaths.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        message.imagePaths.take(3).forEach { path ->
+                            ArtworkImage(
+                                asset = path,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(84.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onImage(path) },
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = formatMessageTime(message.createdAt),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                )
-                                if (!isUser && speechOutput && message.text.isNotBlank()) {
-                                    Icon(
-                                        Icons.Rounded.VolumeUp,
-                                        contentDescription = "Read aloud",
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .clickable(
-                                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                                indication = null,
-                                            ) { onSpeak(message.text) },
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
                         }
                     }
-                    if (!isUser && message.choices.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            message.choices.take(3).forEach { choice ->
-                                Surface(
-                                    onClick = { onChoose(choice) },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
-                                ) {
-                                    Text(
-                                        text = choice,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
+                    Spacer(Modifier.height(6.dp))
+                }
+                message.imageAsset?.let {
+                    ArtworkImage(
+                        asset = it,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .widthIn(max = 240.dp)
+                            .height(140.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                if (message.text.isNotBlank()) {
+                    RichMessageText(
+                        text = message.text,
+                        modifier = Modifier.widthIn(max = 280.dp),
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .padding(top = 2.dp),
+                ) {
+                    if (!isUser && speechOutput && message.text.isNotBlank()) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = stringResource(R.string.chat_speak),
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .clickable { onSpeak() },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                        Spacer(Modifier.width(8.dp))
                     }
+                    if (message.text.isNotBlank()) {
+                        Icon(
+                            Icons.Rounded.ContentCopy,
+                            contentDescription = stringResource(R.string.chat_copy_message),
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .clickable { onCopy() },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Model-suggested choices live directly under the answer.
+    if (!isUser && message.choices.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        Column(Modifier.padding(start = 38.dp)) {
+            Text(
+                text = stringResource(R.string.choices_suggested),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            message.choices.take(3).forEach { choice ->
+                Surface(
+                    onClick = { onChoose(choice) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(vertical = 2.dp),
+                ) {
+                    Text(
+                        text = choice,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
                 }
             }
         }
     }
 }
 
+/** The live reply bubble: renders partial Markdown and animates three dots
+ *  while the first token is still on its way. */
 @Composable
-private fun StreamingBubble(text: String, image: String?, persona: Persona?, visible: Boolean) {
+private fun StreamingBubble(
+    text: String,
+    queued: Boolean,
+    persona: com.personalai.app.domain.Persona?,
+    onDevice: Boolean,
+) {
     Row(verticalAlignment = Alignment.Bottom) {
         PersonaAvatar(
             name = persona?.name ?: "AI",
@@ -809,39 +670,193 @@ private fun StreamingBubble(text: String, image: String?, persona: Persona?, vis
         Surface(
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                image?.let {
+                if (text.isNotBlank()) {
+                    RichMessageText(
+                        text = text,
+                        modifier = Modifier.widthIn(max = 280.dp),
+                    )
+                } else {
+                    // Model loading / first-token wait indicator
+                    Column {
+                        Text(
+                            text = when {
+                                queued -> stringResource(R.string.chat_waiting_engine)
+                                onDevice -> stringResource(R.string.chat_loading_model)
+                                else -> stringResource(R.string.chat_thinking)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .widthIn(min = 120.dp)
+                                .padding(top = 6.dp),
+                        )
+                    }
+                    TypingDots()
+                }
+            }
+        }
+    }
+}
+
+/** Three dots that breathe in sequence — never a frozen "…" while waiting. */
+@Composable
+private fun TypingDots() {
+    val transition = rememberInfiniteTransition(label = "typing")
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 8.dp)) {
+        repeat(3) { index ->
+            val alpha by transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(450, delayMillis = index * 140),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "dot$index",
+            )
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .alpha(alpha)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    capabilities: com.personalai.app.domain.ModelCapabilities,
+    webSearchEnabled: Boolean,
+    useSearch: Boolean,
+    onToggleSearch: () -> Unit,
+    pendingImage: String?,
+    onClearImage: () -> Unit,
+    pendingFile: Pair<String, String>?,
+    onClearFile: () -> Unit,
+    attachMenu: Boolean,
+    onAttachMenu: (Boolean) -> Unit,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onDictate: () -> Unit,
+    generating: Boolean,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    onImageGen: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            pendingImage?.let {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     ArtworkImage(
                         asset = it,
                         contentDescription = null,
                         modifier = Modifier
-                            .widthIn(max = 260.dp)
-                            .height(150.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(8.dp)),
                     )
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (visible && text.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.widthIn(max = 260.dp),
+                        stringResource(R.string.chat_image_attached),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f),
                     )
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        repeat(3) { i ->
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f + 0.2f * i)),
+                    IconButton(onClick = onClearImage) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.chat_remove_attachment))
+                    }
+                }
+            }
+            pendingFile?.let {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        it.first,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onClearFile) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.chat_remove_attachment))
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.Bottom) {
+                Box {
+                    IconButton(onClick = { onAttachMenu(true) }) {
+                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.chat_attach))
+                    }
+                    DropdownMenu(expanded = attachMenu, onDismissRequest = { onAttachMenu(false) }) {
+                        if (capabilities.visionInput) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chat_attach_image)) },
+                                onClick = { onAttachMenu(false); onPickImage() },
                             )
                         }
+                        if (capabilities.fileUpload) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chat_attach_file)) },
+                                onClick = { onAttachMenu(false); onPickFile() },
+                            )
+                        }
+                        if (capabilities.imageGeneration) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chat_generate_image)) },
+                                onClick = { onAttachMenu(false); onImageGen() },
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    placeholder = { Text(stringResource(R.string.chat_hint)) },
+                    modifier = Modifier.weight(1f),
+                    maxLines = 6,
+                    shape = RoundedCornerShape(22.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { onSend() }),
+                )
+
+                if (capabilities.speechInput) {
+                    IconButton(onClick = onDictate) {
+                        Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.chat_dictate))
+                    }
+                }
+                if (capabilities.webAccess && webSearchEnabled) {
+                    IconButton(onClick = onToggleSearch) {
+                        Icon(
+                            Icons.Rounded.Public,
+                            contentDescription = stringResource(R.string.chat_web_search),
+                            tint = if (useSearch) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (generating) {
+                    IconButton(onClick = onStop) {
+                        Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.chat_stop))
+                    }
+                } else {
+                    IconButton(onClick = onSend, enabled = value.isNotBlank() || pendingImage != null || pendingFile != null) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = stringResource(R.string.chat_send),
+                        )
                     }
                 }
             }
@@ -850,75 +865,28 @@ private fun StreamingBubble(text: String, image: String?, persona: Persona?, vis
 }
 
 @Composable
-private fun NoticeBubble(text: String) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        ) {
-            Text(
-                text = text,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ErrorBubble(text: String, isRtl: Boolean, onRetry: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(end = 40.dp),
-        horizontalArrangement = Arrangement.Start,
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
-            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
-        ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    textAlign = if (isRtl) TextAlign.Right else TextAlign.Start,
-                    modifier = Modifier.widthIn(max = 260.dp),
+private fun ImageGenerationDialog(onDismiss: () -> Unit, onGenerate: (String) -> Unit) {
+    var prompt by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.chat_image_dialog_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.chat_image_dialog_body))
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
                 )
-                Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onRetry) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Retry")
-                }
             }
-        }
-    }
-}
-
-
-@Composable
-private fun AttachmentChip(label: String, onRemove: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = MaterialTheme.typography.labelSmall)
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = "Remove attachment",
-                modifier = Modifier
-                    .size(16.dp)
-                    .clickable(onClick = onRemove),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(onClick = { onGenerate(prompt) }, enabled = prompt.isNotBlank()) {
+                Text(stringResource(R.string.chat_generate_image))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

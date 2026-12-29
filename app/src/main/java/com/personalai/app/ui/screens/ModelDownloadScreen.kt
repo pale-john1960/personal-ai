@@ -41,11 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.personalai.app.engine.ModelCatalog
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.theme.LocalThemeSpec
+import com.personalai.app.R
 
 /** Get a real model — the built-in downloader (resume + progress) for
  *  verified Hugging Face `.litertlm` files, plus file import. This is the
@@ -81,10 +83,10 @@ fun ModelDownloadScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
                 Text(
-                    text = "Get a Model",
+                    text = stringResource(R.string.models_get_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -117,7 +119,7 @@ fun ModelDownloadScreen(
             }
         }
 
-        item { SectionHeader("Starter models · verified downloads", icon = Icons.Rounded.CloudDownload) }
+        item { SectionHeader(stringResource(R.string.models_starter_section), icon = Icons.Rounded.CloudDownload) }
 
         items(ModelCatalog.MODELS, key = { it.id }) { model ->
             val state = downloads[model.id]
@@ -185,10 +187,10 @@ private fun CatalogRow(
                         )
                     }
                     statePercent in 1..99 -> IconButton(onClick = onPause) {
-                        Icon(Icons.Rounded.Pause, contentDescription = "Pause download")
+                        Icon(Icons.Rounded.Pause, contentDescription = stringResource(R.string.models_pause))
                     }
                     else -> Button(onClick = onDownload) {
-                        Text("Download")
+                        Text(stringResource(R.string.models_download_action))
                     }
                 }
             }
@@ -210,7 +212,7 @@ private fun CatalogRow(
             } else if (error != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onDownload) { Text("Resume") }
+                TextButton(onClick = onDownload) { Text(stringResource(R.string.models_resume)) }
             }
 
             if (registered) {

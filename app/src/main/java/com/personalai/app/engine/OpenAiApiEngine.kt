@@ -38,10 +38,10 @@ class OpenAiApiEngine : InferenceEngine {
     override suspend fun load(model: AiModel?): AppResult<Unit> {
         val m = model ?: return AppResult.Err(AppError.EngineNotReady())
         if (m.baseUrl.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This API model has no base URL yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.MissingBaseUrl())
         }
         if (m.remoteModelName.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This API model has no model name yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.MissingModelName())
         }
         return AppResult.Ok(Unit)
     }
@@ -49,13 +49,13 @@ class OpenAiApiEngine : InferenceEngine {
     override fun generate(request: GenerateRequest): Flow<GenerateChunk> = flow {
         val model = request.model
         if (model == null) {
-            emit(GenerateChunk.Error("This persona isn't linked to an API model yet."))
+            emit(GenerateChunk.Error("This persona isn't linked to an API model yet.", AppError.NoModelLinked()))
             emit(GenerateChunk.Done)
             return@flow
         }
         when (val ready = load(model)) {
             is AppResult.Err -> {
-                emit(GenerateChunk.Error(ready.error.userMessage))
+                emit(GenerateChunk.Error(ready.error.userMessage, ready.error))
                 emit(GenerateChunk.Done)
                 return@flow
             }
@@ -79,7 +79,7 @@ class OpenAiApiEngine : InferenceEngine {
                             .put("content", turn.text)
                     )
                 }
-                put(JSONObject().put("role", "user").put("content", request.userText))
+                put(JSONObject().put("role", "user").put("content", withSearchContext(request.userText, request.searchContext)))
             })
         }
 
@@ -90,7 +90,7 @@ class OpenAiApiEngine : InferenceEngine {
             }
             val code = connection.responseCode
             if (code !in 200..299) {
-                emit(GenerateChunk.Error(httpError("The provider", code, connection)))
+                emit(GenerateChunk.Error(httpError("The provider", code, connection), AppError.InferenceFailed(httpError("The provider", code, connection))))
                 emit(GenerateChunk.Done)
                 return@flow
             }
@@ -118,7 +118,7 @@ class OpenAiApiEngine : InferenceEngine {
             }
             finishReply(request, full.toString())
         } catch (e: Exception) {
-            emit(GenerateChunk.Error("API request failed: ${e.message ?: e.javaClass.simpleName}"))
+            emit(GenerateChunk.Error("API request failed: ${e.message ?: e.javaClass.simpleName}", AppError.InferenceFailed(e.message ?: e.javaClass.simpleName)))
             emit(GenerateChunk.Done)
         } finally {
             connection?.disconnect()
@@ -163,7 +163,7 @@ internal suspend fun FlowCollector<GenerateChunk>.finishReply(
     text: String,
 ) {
     if (text.isBlank()) {
-        emit(GenerateChunk.Error("The provider returned an empty reply."))
+        emit(GenerateChunk.Error("The provider returned an empty reply.", AppError.EmptyReply()))
     } else if (request.scenarioId == Scenario.GAME_MAKER_ID) {
         val parsed = GameChoiceParser.parse(text)
         if (parsed.choices.isNotEmpty()) {

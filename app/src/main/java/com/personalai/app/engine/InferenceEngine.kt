@@ -16,6 +16,8 @@ data class GenerateRequest(
     val scenarioId: String,
     /** Absolute paths of images attached to this turn (vision models). */
     val imagePaths: List<String> = emptyList(),
+    /** App-side web search results injected before the user message. */
+    val searchContext: String? = null,
 )
 
 /** One streamed piece of a reply.
@@ -28,7 +30,9 @@ sealed class GenerateChunk {
     data class Text(val text: String) : GenerateChunk()
     data class Choices(val choices: List<String>) : GenerateChunk()
     data class Image(val assetOrPath: String) : GenerateChunk()
-    data class Error(val message: String) : GenerateChunk()
+    /** [error] lets the UI translate the message; [message] is the English
+     *  fallback for engines that have no typed error. */
+    data class Error(val message: String, val error: com.personalai.app.domain.AppError? = null) : GenerateChunk()
     data object Done : GenerateChunk()
 }
 
@@ -54,7 +58,7 @@ interface InferenceEngine {
      *  artwork name or an absolute file path. Engines without image support
      *  return an explicit [AppError.Unsupported] — never a fake success. */
     suspend fun generateImage(model: AiModel?, prompt: String): AppResult<String> =
-        AppResult.Err(com.personalai.app.domain.AppError.Unsupported("Image generation"))
+        AppResult.Err(com.personalai.app.domain.AppError.Unsupported("image"))
 
     suspend fun unload()
 }

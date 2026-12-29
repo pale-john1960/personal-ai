@@ -37,13 +37,13 @@ class AnthropicEngine : InferenceEngine {
     override suspend fun load(model: AiModel?): AppResult<Unit> {
         val m = model ?: return AppResult.Err(AppError.EngineNotReady())
         if (m.baseUrl.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This Anthropic model has no base URL yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.MissingBaseUrl())
         }
         if (m.remoteModelName.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This Anthropic model has no model name yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.MissingModelName())
         }
         if (m.apiKey.isNullOrBlank()) {
-            return AppResult.Err(AppError.Validation("This Anthropic model has no API key yet. Edit it in Model Manager."))
+            return AppResult.Err(AppError.MissingApiKey())
         }
         return AppResult.Ok(Unit)
     }
@@ -51,13 +51,13 @@ class AnthropicEngine : InferenceEngine {
     override fun generate(request: GenerateRequest): Flow<GenerateChunk> = flow {
         val model = request.model
         if (model == null) {
-            emit(GenerateChunk.Error("This persona isn't linked to an Anthropic model yet."))
+            emit(GenerateChunk.Error("This persona isn't linked to an Anthropic model yet.", AppError.NoModelLinked()))
             emit(GenerateChunk.Done)
             return@flow
         }
         when (val ready = load(model)) {
             is AppResult.Err -> {
-                emit(GenerateChunk.Error(ready.error.userMessage))
+                emit(GenerateChunk.Error(ready.error.userMessage, ready.error))
                 emit(GenerateChunk.Done)
                 return@flow
             }
@@ -84,7 +84,7 @@ class AnthropicEngine : InferenceEngine {
                             .put("content", turn.text)
                     )
                 }
-                put(JSONObject().put("role", "user").put("content", request.userText))
+                put(JSONObject().put("role", "user").put("content", withSearchContext(request.userText, request.searchContext)))
             })
         }
 
@@ -125,7 +125,7 @@ class AnthropicEngine : InferenceEngine {
                         "error" -> {
                             val message = event.optJSONObject("error")?.optString("message")
                                 ?: "The provider reported a streaming error."
-                            emit(GenerateChunk.Error("Anthropic error: $message"))
+                            emit(GenerateChunk.Error("Anthropic error: $message", AppError.InferenceFailed(message)))
                         }
                         "message_stop" -> return@use
                     }
@@ -133,7 +133,7 @@ class AnthropicEngine : InferenceEngine {
             }
             finishReply(request, full.toString())
         } catch (e: Exception) {
-            emit(GenerateChunk.Error("Anthropic request failed: ${e.message ?: e.javaClass.simpleName}"))
+            emit(GenerateChunk.Error("Anthropic request failed: ${e.message ?: e.javaClass.simpleName}", AppError.InferenceFailed(e.message ?: e.javaClass.simpleName)))
             emit(GenerateChunk.Done)
         } finally {
             connection?.disconnect()

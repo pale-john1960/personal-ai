@@ -8,6 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.personalai.app.R
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 
 /**
  * A theme is a full Material3 colour scheme plus a hero gradient pair and
@@ -136,10 +141,47 @@ val AVATAR_COLORS: List<Color> = listOf(
 fun avatarColor(index: Int): Color =
     AVATAR_COLORS[((index % AVATAR_COLORS.size) + AVATAR_COLORS.size) % AVATAR_COLORS.size]
 
+/** Vazirmatn — SIL OFL 1.1, by Saber Rastikerdar. Bundled offline so
+ *  Persian renders beautifully without any network access. */
+val Vazirmatn = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+)
+
+private fun typographyWith(font: FontFamily?) = androidx.compose.material3.Typography().let { base ->
+    if (font == null) base else androidx.compose.material3.Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = font),
+        displayMedium = base.displayMedium.copy(fontFamily = font),
+        displaySmall = base.displaySmall.copy(fontFamily = font),
+        headlineLarge = base.headlineLarge.copy(fontFamily = font),
+        headlineMedium = base.headlineMedium.copy(fontFamily = font),
+        headlineSmall = base.headlineSmall.copy(fontFamily = font),
+        titleLarge = base.titleLarge.copy(fontFamily = font),
+        titleMedium = base.titleMedium.copy(fontFamily = font),
+        titleSmall = base.titleSmall.copy(fontFamily = font),
+        bodyLarge = base.bodyLarge.copy(fontFamily = font),
+        bodyMedium = base.bodyMedium.copy(fontFamily = font),
+        bodySmall = base.bodySmall.copy(fontFamily = font),
+        labelLarge = base.labelLarge.copy(fontFamily = font),
+        labelMedium = base.labelMedium.copy(fontFamily = font),
+        labelSmall = base.labelSmall.copy(fontFamily = font),
+    )
+}
+
 @Composable
 fun PersonalAiTheme(themeId: String, content: @Composable () -> Unit) {
     val spec = themeById(themeId)
-    CompositionLocalProvider(LocalThemeSpec provides spec) {
-        MaterialTheme(colorScheme = spec.scheme, content = content)
+    val language = com.personalai.app.ui.LocalAppLanguage.current
+    val font = if (language.rtl) Vazirmatn else null
+    CompositionLocalProvider(
+        LocalThemeSpec provides spec,
+        com.personalai.app.ui.LocalUseVazirmatn provides language.rtl,
+    ) {
+        MaterialTheme(
+            colorScheme = spec.scheme,
+            typography = typographyWith(font),
+            content = content,
+        )
     }
 }

@@ -25,6 +25,14 @@ data class AppSettings(
     val vibrationEnabled: Boolean = false,
     val privacyMode: Boolean = false,
     val welcomeSeen: Boolean = false,
+    /** Copy raw Markdown (true) or the rendered plain text (false). */
+    val copyRawMarkdown: Boolean = false,
+    /** Master switch for the app-side web search injection. */
+    val webSearchEnabled: Boolean = true,
+    /** Scroll to the newest message when a reply starts/ends. */
+    val autoScrollEnabled: Boolean = true,
+    /** Require device credential / biometrics when returning to the app. */
+    val appLockEnabled: Boolean = false,
 )
 
 class SettingsStore(private val context: Context) {
@@ -39,6 +47,10 @@ class SettingsStore(private val context: Context) {
         val VIBRATION = booleanPreferencesKey("vibration_enabled")
         val PRIVACY = booleanPreferencesKey("privacy_mode")
         val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
+        val COPY_RAW = booleanPreferencesKey("copy_raw_markdown")
+        val WEB_SEARCH = booleanPreferencesKey("web_search_enabled")
+        val AUTO_SCROLL = booleanPreferencesKey("auto_scroll_enabled")
+        val APP_LOCK = booleanPreferencesKey("app_lock_enabled")
     }
 
     private fun read(p: Preferences): AppSettings = AppSettings(
@@ -52,6 +64,10 @@ class SettingsStore(private val context: Context) {
         vibrationEnabled = p[Keys.VIBRATION] ?: false,
         privacyMode = p[Keys.PRIVACY] ?: false,
         welcomeSeen = p[Keys.WELCOME_SEEN] ?: false,
+        copyRawMarkdown = p[Keys.COPY_RAW] ?: false,
+        webSearchEnabled = p[Keys.WEB_SEARCH] ?: true,
+        autoScrollEnabled = p[Keys.AUTO_SCROLL] ?: true,
+        appLockEnabled = p[Keys.APP_LOCK] ?: false,
     )
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p -> read(p) }
@@ -69,6 +85,10 @@ class SettingsStore(private val context: Context) {
             p[Keys.VIBRATION] = next.vibrationEnabled
             p[Keys.PRIVACY] = next.privacyMode
             p[Keys.WELCOME_SEEN] = next.welcomeSeen
+            p[Keys.COPY_RAW] = next.copyRawMarkdown
+            p[Keys.WEB_SEARCH] = next.webSearchEnabled
+            p[Keys.AUTO_SCROLL] = next.autoScrollEnabled
+            p[Keys.APP_LOCK] = next.appLockEnabled
         }
     }
 }

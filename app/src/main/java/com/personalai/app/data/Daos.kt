@@ -130,3 +130,18 @@ interface MemoryDao {
     @Query("DELETE FROM memories WHERE personaId = :personaId")
     suspend fun deleteForPersona(personaId: Long)
 }
+
+@Dao
+interface ScenarioDao {
+    @Query("SELECT * FROM scenarios ORDER BY title ASC")
+    fun observeAll(): Flow<List<ScenarioEntity>>
+
+    @Query("SELECT * FROM scenarios WHERE id = :id")
+    suspend fun byId(id: String): ScenarioEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(scenario: ScenarioEntity)
+
+    @Query("DELETE FROM scenarios WHERE id = :id")
+    suspend fun delete(id: String)
+}

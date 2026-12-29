@@ -12,7 +12,7 @@ object ModelFileValidator {
     fun validate(path: String): AppResult<File> {
         val trimmed = path.trim()
         if (trimmed.isEmpty()) {
-            return AppResult.Err(AppError.Validation("Enter or pick a model file path first."))
+            return AppResult.Err(AppError.ModelPathRequired())
         }
         if (trimmed.startsWith("content://")) {
             return AppResult.Err(
@@ -48,9 +48,9 @@ object ModelFileValidator {
         }
         val lower = trimmed.lowercase()
         if (SUPPORTED_EXTENSIONS.none { lower.endsWith(it) }) {
-            return AppResult.Err(AppError.ModelInvalid("expected a .litertlm or .task file."))
+            return AppResult.Err(AppError.ModelBadType())
         }
-        if (file.length() == 0L) return AppResult.Err(AppError.ModelInvalid("the file is empty."))
+        if (file.length() == 0L) return AppResult.Err(AppError.ModelEmpty())
         return AppResult.Ok(file)
     }
 }

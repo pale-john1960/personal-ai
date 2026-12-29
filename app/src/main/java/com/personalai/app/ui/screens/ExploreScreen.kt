@@ -6,10 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,13 +16,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,27 +35,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.personalai.app.R
 import com.personalai.app.domain.Persona
 import com.personalai.app.domain.Scenario
 import com.personalai.app.ui.AppViewModel
+import com.personalai.app.ui.canAddCompanion
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.theme.LocalThemeSpec
 
-/** Explore — the scenario picker (General, Companion, Storyteller, Game
- *  Maker), a "create your own AI" card, and the companions grid. */
+/** Explore — the scenario picker (built-ins + Scenario Maker entries), a
+ *  "create your own AI" card, and the companions grid. */
 @Composable
 fun ExploreScreen(
     vm: AppViewModel,
     onOpenChat: (Long) -> Unit,
     onCreatePersona: (String?) -> Unit,
     onEditPersona: (Long) -> Unit,
+    onScenarioMaker: () -> Unit,
     onBack: () -> Unit,
 ) {
     val personas by vm.personas.collectAsState()
+    val scenarios by vm.scenarios.collectAsState()
 
     LazyColumn(
         modifier = Modifier
@@ -72,59 +77,56 @@ fun ExploreScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
                 Text(
-                    text = "Explore",
+                    text = stringResource(R.string.explore_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onScenarioMaker) {
+                    Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.scenarios_title))
+                }
             }
         }
-        item { SectionHeader("Start a scenario") }
+        item { SectionHeader(stringResource(R.string.explore_start_scenario)) }
         item {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ScenarioCard(
-                    icon = Icons.Rounded.Pets,
-                    title = "General Chat",
-                    tagline = "Ask anything, brainstorm, get help",
-                    onClick = { onCreatePersona(Scenario.GENERAL_ID) },
-                )
-                ScenarioCard(
-                    icon = Icons.Rounded.Favorite,
-                    title = "Companion",
-                    tagline = "A warm friend who listens and chats",
-                    onClick = { onCreatePersona(Scenario.COMPANION_ID) },
-                )
-                ScenarioCard(
-                    icon = Icons.Rounded.MenuBook,
-                    title = "AI Storyteller",
-                    tagline = "An unfolding story, told together",
-                    onClick = { onCreatePersona(Scenario.STORYTELLER_ID) },
-                )
-                ScenarioCard(
-                    icon = Icons.Rounded.Casino,
-                    title = "AI Game Maker",
-                    tagline = "A narrative adventure — you choose the path",
-                    onClick = { onCreatePersona(Scenario.GAME_MAKER_ID) },
-                )
+                scenarios.forEach { scenario ->
+                    ScenarioCard(
+                        icon = scenarioIcon(scenario.id),
+                        title = scenario.title,
+                        tagline = scenario.tagline,
+                        onClick = { onCreatePersona(scenario.id) },
+                    )
+                }
                 ScenarioCard(
                     icon = Icons.Rounded.Add,
-                    title = "Create your own AI",
-                    tagline = "Personality, tone, avatar, model — fully yours",
+                    title = stringResource(R.string.explore_create_own),
+                    tagline = stringResource(R.string.explore_create_own_tagline),
                     highlight = true,
-                    onClick = { onCreatePersona(null) },
+                    onClick = {
+                        if (canAddCompanion(personas.size)) onCreatePersona(null)
+                        else vm.notify(R.string.paywall_feature_companions)
+                    },
+                )
+                ScenarioCard(
+                    icon = Icons.Rounded.Tune,
+                    title = stringResource(R.string.scenario_maker_title),
+                    tagline = stringResource(R.string.scenario_maker_tagline),
+                    onClick = onScenarioMaker,
                 )
             }
         }
-        item { SectionHeader("My companions") }
+        item { SectionHeader(stringResource(R.string.explore_my_companions)) }
         if (personas.isEmpty()) {
             item {
                 Text(
-                    text = "No companions yet — create one above and it will appear here.",
+                    text = stringResource(R.string.explore_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -140,6 +142,13 @@ fun ExploreScreen(
             }
         }
     }
+}
+
+private fun scenarioIcon(id: String): ImageVector = when (id) {
+    Scenario.COMPANION_ID -> Icons.Rounded.Favorite
+    Scenario.STORYTELLER_ID -> Icons.AutoMirrored.Rounded.MenuBook
+    Scenario.GAME_MAKER_ID -> Icons.Rounded.Casino
+    else -> Icons.Rounded.Pets
 }
 
 @Composable
@@ -186,7 +195,7 @@ private fun ScenarioCard(
                     )
                 }
                 Icon(
-                    Icons.Rounded.ArrowForward,
+                    Icons.AutoMirrored.Rounded.ArrowForward,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.size(16.dp),
@@ -240,14 +249,17 @@ private fun CompanionRow(
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
             ) {
                 Text(
-                    text = "Chat",
+                    text = stringResource(R.string.explore_chat),
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
             }
             IconButton(onClick = onEdit) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = "Edit ${persona.name}")
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    contentDescription = stringResource(R.string.explore_edit),
+                )
             }
         }
     }

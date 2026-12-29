@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.AppResult
 import com.personalai.app.domain.ModelCapabilities
@@ -51,6 +52,7 @@ import com.personalai.app.domain.ModelSource
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.theme.LocalThemeSpec
+import com.personalai.app.R
 
 /** Add / Edit Model — the five sources from the mockup, per-source fields,
  *  context size, GPU layer, sampler config, capability switches, and a
@@ -80,6 +82,7 @@ fun ModelEditorScreen(
     var historyTurns by remember { mutableStateOf((existing?.historyTurns ?: 12).toString()) }
     var caps by remember { mutableStateOf(existing?.capabilities ?: ModelCapabilities()) }
     var testStatus by remember { mutableStateOf<String?>(null) }
+    var testOk by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
 
     LaunchedEffect(existing?.id) {
@@ -135,10 +138,10 @@ fun ModelEditorScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onDone) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
             }
             Text(
-                text = if (modelId == null) "Add Model" else "Edit Model",
+                text = stringResource(if (modelId == null) R.string.model_editor_add else R.string.model_editor_edit),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -155,18 +158,18 @@ fun ModelEditorScreen(
                     }
                 },
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = "Save", tint = spec.gold)
+                Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.save), tint = spec.gold)
             }
         }
 
-        SectionHeader("Model Source")
+        SectionHeader(stringResource(R.string.model_section_source))
         Column(Modifier.padding(horizontal = 16.dp)) {
             listOf(
-                ModelSource.LOCAL to "Local Model",
-                ModelSource.OPENAI_COMPATIBLE to "OpenAI Compatible API",
-                ModelSource.ANTHROPIC to "Anthropic Claude",
-                ModelSource.GEMINI to "Google Gemini",
-                ModelSource.OTHER_API to "Other API",
+                ModelSource.LOCAL to stringResource(R.string.model_source_local),
+                ModelSource.OPENAI_COMPATIBLE to stringResource(R.string.model_source_openai),
+                ModelSource.ANTHROPIC to stringResource(R.string.model_source_anthropic),
+                ModelSource.GEMINI to stringResource(R.string.model_source_gemini),
+                ModelSource.OTHER_API to stringResource(R.string.model_source_other),
             ).forEach { (option, label) ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -188,7 +191,7 @@ fun ModelEditorScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Model name") },
+                label = { Text(stringResource(R.string.model_name)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -213,7 +216,7 @@ fun ModelEditorScreen(
                     shape = RoundedCornerShape(16.dp),
                     trailingIcon = {
                         IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
-                            Icon(Icons.Rounded.FolderOpen, contentDescription = "Browse files")
+                            Icon(Icons.Rounded.FolderOpen, contentDescription = stringResource(R.string.model_browse))
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -262,7 +265,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = remoteModelName,
                     onValueChange = { remoteModelName = it },
-                    label = { Text("Model name at the provider") },
+                    label = { Text(stringResource(R.string.model_remote_name)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -285,7 +288,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = contextSize,
                     onValueChange = { contextSize = it.filter(Char::isDigit).take(5) },
-                    label = { Text("Context Size") },
+                    label = { Text(stringResource(R.string.model_context)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
@@ -293,7 +296,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = historyTurns,
                     onValueChange = { historyTurns = it.filter(Char::isDigit).take(2) },
-                    label = { Text("History turns") },
+                    label = { Text(stringResource(R.string.model_history)) },
                     supportingText = { Text("How much chat to send as context.") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -322,7 +325,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = temperature,
                     onValueChange = { temperature = it },
-                    label = { Text("Temp") },
+                    label = { Text(stringResource(R.string.model_temperature)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
@@ -345,7 +348,7 @@ fun ModelEditorScreen(
                 )
             }
 
-            SectionHeader("Capabilities")
+            SectionHeader(stringResource(R.string.model_section_capabilities))
             Text(
                 "These switches drive the chat UI: attach/mic/image buttons appear " +
                     "only when the linked model supports them.",
@@ -355,7 +358,7 @@ fun ModelEditorScreen(
             CapabilitySwitch("Vision input (Ask Image)", caps.visionInput) {
                 caps = caps.copy(visionInput = it)
             }
-            CapabilitySwitch("Image generation", caps.imageGeneration) {
+            CapabilitySwitch(stringResource(R.string.model_cap_image_gen), caps.imageGeneration) {
                 caps = caps.copy(imageGeneration = it)
             }
             CapabilitySwitch("Speech input (model audio)", caps.speechInput) {
@@ -364,36 +367,44 @@ fun ModelEditorScreen(
             CapabilitySwitch("Speech output (TTS)", caps.speechOutput) {
                 caps = caps.copy(speechOutput = it)
             }
-            CapabilitySwitch("File uploads", caps.fileUpload) {
+            CapabilitySwitch(stringResource(R.string.model_cap_files), caps.fileUpload) {
                 caps = caps.copy(fileUpload = it)
             }
-            CapabilitySwitch("Web access", caps.webAccess) {
+            CapabilitySwitch(stringResource(R.string.model_cap_web), caps.webAccess) {
                 caps = caps.copy(webAccess = it)
             }
-            CapabilitySwitch("Tools / function calling", caps.tools) {
+            CapabilitySwitch(stringResource(R.string.model_cap_tools), caps.tools) {
                 caps = caps.copy(tools = it)
             }
 
+            val loadedText = stringResource(R.string.model_test_loaded)
+            val configOkText = stringResource(R.string.model_test_config_ok)
+            val nameNeeded = stringResource(R.string.model_name)
             Button(
                 onClick = {
                     testing = true
                     testStatus = null
                     val model = buildModel()
                     if (model.name.isBlank()) {
-                        vm.notify("Give the model a name first.")
+                        vm.notify(nameNeeded)
                         testing = false
                         return@Button
                     }
                     vm.testModel(model) { result ->
                         testing = false
                         testStatus = when (result) {
-                            is AppResult.Ok ->
+                            is AppResult.Ok -> {
+                                testOk = true
                                 if (model.source == ModelSource.LOCAL) {
-                                    "Model is ready to use" + (vm.activeBackend()?.let { " · $it" } ?: "")
+                                    loadedText + (vm.activeBackend()?.let { " · $it" } ?: "")
                                 } else {
-                                    "Configuration is valid"
+                                    configOkText
                                 }
-                            is AppResult.Err -> (result as AppResult.Err).error.userMessage
+                            }
+                            is AppResult.Err -> {
+                                testOk = false
+                                vm.localizedError(result.error)
+                            }
                         }
                     }
                 },
@@ -412,11 +423,11 @@ fun ModelEditorScreen(
                 } else {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Test Model")
+                    Text(stringResource(R.string.model_test))
                 }
             }
             testStatus?.let { status ->
-                val ok = status.startsWith("Model is ready") || status.startsWith("Configuration")
+                val ok = testOk
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,

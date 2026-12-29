@@ -41,7 +41,7 @@ class DemoEngine : InferenceEngine {
     override suspend fun generateImage(model: AiModel?, prompt: String): AppResult<String> {
         val promptTrimmed = prompt.trim()
         if (promptTrimmed.isEmpty()) {
-            return AppResult.Err(com.personalai.app.domain.AppError.Validation("Describe the image you want first."))
+            return AppResult.Err(com.personalai.app.domain.AppError.ImagePromptRequired())
         }
         val art = listOf(
             "story_forest_bridge.webp",

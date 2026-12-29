@@ -30,3 +30,11 @@ google-services.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Secrets / signing
+keystore.properties
+*.jks
+*.keystore
+
+# Vazirmatn binaries are fetched once with scripts/fetch-fonts.sh
+app/src/main/res/font/*.ttf

@@ -69,9 +69,29 @@ data class Persona(
     val backgroundAsset: String? = null,
     /** Optional custom opening line; null = use the scenario's default. */
     val greeting: String? = null,
+    /** Per-companion override of the scenario's system prompt; null = use
+     *  the scenario default. Edited from the AI Profile. */
+    val scenarioPromptOverride: String? = null,
+    /** Which language the companion answers in. */
+    val responseLanguage: ResponseLanguage = ResponseLanguage.USER,
     val isFavorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )
+
+/** Reply-language policy for a companion. Injected as ONE short sentence
+ *  (~6 tokens), never as a translated prompt. */
+enum class ResponseLanguage {
+    /** Follow the app's selected language. */
+    APP,
+    /** Mirror whatever language the user writes in (default). */
+    USER,
+    ENGLISH,
+    JAPANESE,
+    PERSIAN,
+    CHINESE_SIMPLIFIED,
+    CHINESE_TRADITIONAL,
+    ;
+}
 
 // ---------------------------------------------------------------------------
 // Chats & messages
@@ -115,6 +135,8 @@ data class Message(
     val choices: List<String> = emptyList(),
     /** Bundled artwork name or absolute file path for IMAGE messages. */
     val imageAsset: String? = null,
+    /** Photos the user attached (absolute paths under files/attachments). */
+    val imagePaths: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -140,6 +162,8 @@ data class Scenario(
     val tagline: String,
     val framingPrompt: String,
     val openingLine: String? = null,
+    /** False for entries created with the Scenario Maker. */
+    val builtin: Boolean = false,
 ) {
     companion object {
         const val GENERAL_ID = "general"
@@ -152,6 +176,7 @@ data class Scenario(
                 GENERAL_ID, "General Chat", "Ask anything, brainstorm, get help",
                 "You are a helpful, clear and honest assistant. Answer in the " +
                     "user's language unless asked otherwise.",
+                builtin = true,
             ),
             Scenario(
                 COMPANION_ID, "Companion", "A warm friend who listens and chats",
@@ -159,6 +184,7 @@ data class Scenario(
                     "remember what the user shares and refer back to it naturally. " +
                     "Keep replies conversational — usually a few sentences, not essays.",
                 openingLine = "Hi there — I'm really glad you're here. How has your day been going?",
+                builtin = true,
             ),
             Scenario(
                 STORYTELLER_ID, "AI Storyteller", "An unfolding story, told together",
@@ -170,6 +196,7 @@ data class Scenario(
                 openingLine = "Once upon a time, in a valley where the river ran silver under " +
                     "the moon, a young mapmaker found a door in the hollow of an old oak — " +
                     "a door that had not been there the day before… Shall I go on?",
+                builtin = true,
             ),
             Scenario(
                 GAME_MAKER_ID, "AI Game Maker", "A narrative adventure — you choose the path",
@@ -182,6 +209,7 @@ data class Scenario(
                 openingLine = "You wake on the deck of a small airship drifting above a sea of " +
                     "clouds. The captain is missing, the wheel is turning slowly on its own, " +
                     "and a brass key lies at your feet. What do you do?",
+                builtin = true,
             ),
         )
 
@@ -232,3 +260,37 @@ val AVATAR_OPTIONS: List<AvatarOption> = listOf(
     AvatarOption("avatars/ai_fox_spirit.webp", "Vega — Fox Spirit"),
     AvatarOption("avatars/ai_cosmic_star_child.webp", "Stella — Cosmic Star Child"),
 )
+
+
+// ---------------------------------------------------------------------------
+// Monetization (one-time purchase)
+// ---------------------------------------------------------------------------
+
+/** Everything that can be gated behind the one-time purchase. */
+enum class Feature {
+    UNLIMITED_COMPANIONS,
+    SCENARIO_MAKER,
+    WEB_SEARCH,
+    VISION,
+    APP_LOCK,
+    EXPORT,
+    ALL_THEMES,
+}
+
+/** Which features are premium. All `false` = the whole app is free. */
+object FeatureFlags {
+    val premium: Map<Feature, Boolean> = Feature.entries.associateWith { false }
+    fun isPremium(feature: Feature): Boolean = premium[feature] == true
+}
+
+/** Free-tier limits. */
+object FeatureLimits {
+    const val freeCompanions: Int = 1
+}
+
+/** The user's purchase state. The store integration writes `unlocked`. */
+object Entitlements {
+    @Volatile var unlocked: Boolean = true
+
+    fun canUse(feature: Feature): Boolean = unlocked || !FeatureFlags.isPremium(feature)
+}

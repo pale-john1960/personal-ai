@@ -14,6 +14,8 @@ import com.personalai.app.domain.MessageRole
 import com.personalai.app.domain.ModelCapabilities
 import com.personalai.app.domain.ModelSource
 import com.personalai.app.domain.Persona
+import com.personalai.app.domain.ResponseLanguage
+import com.personalai.app.domain.Scenario
 
 /**
  * Room rows + mappers. Lists (traits, choices, capabilities) are stored as
@@ -104,6 +106,8 @@ data class PersonaEntity(
     @ColumnInfo(defaultValue = "NULL") val backgroundAsset: String?,
     val greeting: String?,
     val isFavorite: Boolean,
+    @ColumnInfo(defaultValue = "NULL") val scenarioPromptOverride: String?,
+    @ColumnInfo(defaultValue = "USER") val responseLanguage: String,
     val createdAt: Long,
 ) {
     fun toDomain(): Persona = Persona(
@@ -112,6 +116,9 @@ data class PersonaEntity(
         tone = tone, systemPrompt = systemPrompt, scenarioId = scenarioId,
         modelId = modelId, avatarAsset = avatarAsset, backgroundAsset = backgroundAsset,
         greeting = greeting, isFavorite = isFavorite, createdAt = createdAt,
+        scenarioPromptOverride = scenarioPromptOverride,
+        responseLanguage = runCatching { ResponseLanguage.valueOf(responseLanguage) }
+            .getOrDefault(ResponseLanguage.USER),
     )
 
     companion object {
@@ -121,6 +128,8 @@ data class PersonaEntity(
             tone = p.tone, systemPrompt = p.systemPrompt, scenarioId = p.scenarioId,
             modelId = p.modelId, avatarAsset = p.avatarAsset, backgroundAsset = p.backgroundAsset,
             greeting = p.greeting, isFavorite = p.isFavorite, createdAt = p.createdAt,
+            scenarioPromptOverride = p.scenarioPromptOverride,
+            responseLanguage = p.responseLanguage.name,
         )
     }
 }
@@ -172,6 +181,7 @@ data class MessageEntity(
     val kind: String,
     val choices: String,
     val imageAsset: String?,
+    @ColumnInfo(defaultValue = "NULL") val imagePaths: String?,
     val createdAt: Long,
 ) {
     fun toDomain(): Message = Message(
@@ -180,14 +190,18 @@ data class MessageEntity(
         text = text,
         kind = runCatching { MessageKind.valueOf(kind) }.getOrDefault(MessageKind.NORMAL),
         choices = choices.split("•").filter { it.isNotBlank() },
-        imageAsset = imageAsset, createdAt = createdAt,
+        imageAsset = imageAsset,
+        imagePaths = imagePaths?.split("•")?.filter { it.isNotBlank() } ?: emptyList(),
+        createdAt = createdAt,
     )
 
     companion object {
         fun from(m: Message): MessageEntity = MessageEntity(
             id = m.id, chatId = m.chatId, role = m.role.name, text = m.text,
             kind = m.kind.name, choices = m.choices.joinToString("•"),
-            imageAsset = m.imageAsset, createdAt = m.createdAt,
+            imageAsset = m.imageAsset,
+            imagePaths = m.imagePaths.takeIf { it.isNotEmpty() }?.joinToString("•"),
+            createdAt = m.createdAt,
         )
     }
 }
@@ -207,5 +221,29 @@ data class MemoryEntity(
     companion object {
         fun from(m: MemoryItem): MemoryEntity =
             MemoryEntity(id = m.id, personaId = m.personaId, text = m.text, createdAt = m.createdAt)
+    }
+}
+
+
+@Entity(tableName = "scenarios")
+data class ScenarioEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val tagline: String,
+    val framingPrompt: String,
+    val openingLine: String?,
+    val createdAt: Long,
+) {
+    fun toDomain(): Scenario = Scenario(
+        id = id, title = title, tagline = tagline, framingPrompt = framingPrompt,
+        openingLine = openingLine, builtin = false,
+    )
+
+    companion object {
+        fun from(s: Scenario): ScenarioEntity = ScenarioEntity(
+            id = s.id, title = s.title, tagline = s.tagline,
+            framingPrompt = s.framingPrompt, openingLine = s.openingLine,
+            createdAt = System.currentTimeMillis(),
+        )
     }
 }

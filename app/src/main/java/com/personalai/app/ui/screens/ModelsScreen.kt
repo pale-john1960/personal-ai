@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.personalai.app.domain.AiModel
 import com.personalai.app.domain.ModelSource
 import com.personalai.app.ui.AppViewModel
@@ -46,6 +47,7 @@ import com.personalai.app.ui.components.EmptyState
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.StatusDot
 import com.personalai.app.ui.theme.LocalThemeSpec
+import com.personalai.app.R
 
 /** Model Manager — every configured brain: local files, API providers.
  *  Load/Unload on-device models, edit configs, delete (blocked while a
@@ -77,19 +79,19 @@ fun ModelsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
             }
             Text(
-                text = "Model Manager",
+                text = stringResource(R.string.models_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onDownloadModel) {
-                Icon(Icons.Rounded.CloudDownload, contentDescription = "Download a model", tint = spec.gold)
+                Icon(Icons.Rounded.CloudDownload, contentDescription = stringResource(R.string.models_download), tint = spec.gold)
             }
             IconButton(onClick = onAddModel) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add model manually", tint = spec.gold)
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.models_add_manual), tint = spec.gold)
             }
         }
 
@@ -104,7 +106,7 @@ fun ModelsScreen(
         if (models.isEmpty()) {
             EmptyState(
                 icon = Icons.Rounded.Memory,
-                title = "No models yet",
+                title = stringResource(R.string.models_empty),
                 subtitle = "Download a real on-device model (works fully offline) or " +
                     "add an API provider — or keep chatting with the demo engine.",
             )
@@ -112,12 +114,12 @@ fun ModelsScreen(
                 Button(onClick = onDownloadModel, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.CloudDownload, null, Modifier.height(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Download a starter model")
+                    Text(stringResource(R.string.models_download_starter))
                 }
                 OutlinedButton(onClick = onAddModel, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Add, null, Modifier.height(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Add a model or API manually")
+                    Text(stringResource(R.string.models_add_manual_hint))
                 }
             }
         } else {
@@ -163,7 +165,7 @@ fun ModelsScreen(
                                 checked = deleteFileToo,
                                 onCheckedChange = { deleteFileToo = it },
                             )
-                            Text("Also delete the model file from storage")
+                            Text(stringResource(R.string.models_delete_file_too))
                         }
                     }
                 }
@@ -174,10 +176,10 @@ fun ModelsScreen(
                     if (loadedName == model.name) loadedName = null
                     deleteFileToo = false
                     deleteTarget = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -218,27 +220,27 @@ private fun ModelRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (loaded) StatusDot("Loaded")
+                if (loaded) StatusDot(stringResource(R.string.models_loaded))
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (model.source == ModelSource.LOCAL) {
                     if (loaded) {
-                        TextButton(onClick = onUnload) { Text("Unload") }
+                        TextButton(onClick = onUnload) { Text(stringResource(R.string.models_unload)) }
                     } else {
                         TextButton(onClick = onLoad) {
                             Icon(Icons.Rounded.PlayArrow, null, Modifier.height(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Load")
+                            Text(stringResource(R.string.models_load))
                         }
                     }
                 }
                 TextButton(onClick = onEdit) {
                     Icon(Icons.Rounded.Edit, null, Modifier.height(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Edit")
+                    Text(stringResource(R.string.explore_edit))
                 }
-                TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = capabilitySummary(model),
@@ -250,11 +252,12 @@ private fun ModelRow(
     }
 }
 
+@Composable
 private fun sourceLabel(source: ModelSource): String = when (source) {
-    ModelSource.LOCAL -> "Local"
-    ModelSource.OPENAI_COMPATIBLE -> "OpenAI-compatible"
-    ModelSource.ANTHROPIC -> "Anthropic"
-    ModelSource.GEMINI -> "Gemini"
+    ModelSource.LOCAL -> stringResource(R.string.models_source_local)
+    ModelSource.OPENAI_COMPATIBLE -> stringResource(R.string.models_source_openai)
+    ModelSource.ANTHROPIC -> stringResource(R.string.models_source_anthropic)
+    ModelSource.GEMINI -> stringResource(R.string.models_source_gemini)
     ModelSource.OTHER_API -> "Other API"
 }
 

@@ -1,15 +1,21 @@
 package com.personalai.app.ui
 
 import android.speech.tts.TextToSpeech
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.personalai.app.R
 import com.personalai.app.data.AppContainer
 import com.personalai.app.data.AppSettings
-import com.personalai.app.data.Seed
+import com.personalai.app.data.AttachmentStore
 import com.personalai.app.domain.AiModel
+import com.personalai.app.domain.AppError
 import com.personalai.app.domain.AppResult
 import com.personalai.app.domain.Chat
+import com.personalai.app.domain.ErrorKind
+import com.personalai.app.domain.GameChoiceParser
+import com.personalai.app.domain.Markdown
 import com.personalai.app.domain.MemoryItem
 import com.personalai.app.domain.Message
 import com.personalai.app.domain.MessageKind
@@ -23,7 +29,7 @@ import com.personalai.app.engine.GenerateChunk
 import com.personalai.app.engine.GenerateRequest
 import com.personalai.app.engine.InferenceEngine
 import com.personalai.app.engine.ModelFileValidator
-import com.personalai.app.engine.Turn
+import com.personalai.app.engine.WebSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -32,8 +38,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -41,15 +50,20 @@ import java.util.Locale
  * The single ViewModel behind every screen. It owns the active chat, the
  * streaming generation lifecycle, CRUD passthroughs, and one-off events.
  *
- * Streaming contract (mirrors the engine layer): [streamingText] carries the
- * CUMULATIVE text of the reply being generated; on Done the full text is
- * persisted as an ASSISTANT message. Errors persist as ERROR messages with
- * a Retry action (see [retryLast]).
+ * Streaming contract (mirrors the engine layer): every generation is tracked
+ * **per chat** in [generations]. `text` carries the CUMULATIVE reply; on Done
+ * the full text is persisted as an ASSISTANT message **into the chat that
+ * asked for it**. Switching chats while a reply streams never leaks text into
+ * the other conversation — the old global state was exactly that bug.
+ *
+ * The on-device engine is shared, so concurrent requests are serialised with
+ * a mutex: a second chat shows "waiting" until the first reply finishes.
  */
 class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val repo = container.repository
     private val router: EngineRouter = container.engineRouter
     private val engine: InferenceEngine = router
+    private val attachments: AttachmentStore = container.attachments
 
     val settings: StateFlow<AppSettings> = container.settingsStore.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -63,22 +77,32 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val memories: StateFlow<List<MemoryItem>> = repo.observeMemories()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Built-in scenarios plus the user's Scenario Maker entries. */
+    val scenarios: StateFlow<List<Scenario>> = repo.observeScenarios()
+        .map { custom -> Scenario.ALL + custom }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Scenario.ALL)
+
     private val _messages = MutableStateFlow<List<Message>>(emptyList())
     val messages: StateFlow<List<Message>> = _messages
 
-    private val _streamingText = MutableStateFlow<String?>(null)
-    val streamingText: StateFlow<String?> = _streamingText
+    /** Live reply state per chat. Key = chat id. */
+    data class Generation(
+        val text: String = "",
+        val image: String? = null,
+        val choices: List<String> = emptyList(),
+        /** True while waiting for the shared engine to become free. */
+        val queued: Boolean = false,
+    )
 
-    private val _streamingImage = MutableStateFlow<String?>(null)
-    val streamingImage: StateFlow<String?> = _streamingImage
+    private val _generations = MutableStateFlow<Map<Long, Generation>>(emptyMap())
+    val generations: StateFlow<Map<Long, Generation>> = _generations
 
-    private val _pendingChoices = MutableStateFlow<List<String>>(emptyList())
-    val pendingChoices: StateFlow<List<String>> = _pendingChoices
+    /** Back-compat: is anything generating anywhere? */
+    val generating: StateFlow<Boolean> = _generations
+        .map { it.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val _generating = MutableStateFlow(false)
-    val generating: StateFlow<Boolean> = _generating
-
-    private val _engineStatus = MutableStateFlow("Demo engine")
+    private val _engineStatus = MutableStateFlow("")
     val engineStatus: StateFlow<String> = _engineStatus
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -88,9 +112,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         private set
 
     private var messagesJob: Job? = null
-    private var generationJob: Job? = null
-    private var lastFailed: Pair<Long, String>? = null
+    private val generationJobs = mutableMapOf<Long, Job>()
+    private val lastFailed = mutableMapOf<Long, String>()
     private var tts: TextToSpeech? = null
+
+    /** One on-device engine instance ⇒ one generation at a time. Requests
+     *  from other chats queue here and show a "waiting" bubble. */
+    private val engineMutex = Mutex()
 
     private val downloader = com.personalai.app.data.ModelDownloader(container.appContext)
     private val downloadJobs = mutableMapOf<String, Job>()
@@ -111,17 +139,53 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         viewModelScope.launch { seedIfEmpty() }
+        viewModelScope.launch {
+            // Housekeeping: drop attachment folders of chats that no longer exist.
+            val ids = chats.value.map { it.id }.toSet()
+            attachments.deleteOrphans(ids)
+        }
+        _engineStatus.value = str(R.string.engine_demo)
     }
+
+    // --- Localized strings ---------------------------------------------------
+
+    private var cachedLanguageTag: String? = null
+    private var cachedContext: android.content.Context? = null
+
+    private fun localized(): android.content.Context {
+        val tag = settings.value.languageTag
+        if (cachedLanguageTag != tag || cachedContext == null) {
+            cachedLanguageTag = tag
+            cachedContext = Localization.localizedContext(
+                container.appContext,
+                AppLanguage.byTag(tag),
+            )
+        }
+        return cachedContext!!
+    }
+
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        localized().getString(id, *args)
 
     fun notify(message: String) {
         _events.tryEmit(message)
     }
 
+    fun notify(@StringRes id: Int, vararg args: Any) {
+        _events.tryEmit(str(id, *args))
+    }
+
     /** Capability flags of the model linked to [persona] — drives which
-     *  composer buttons are offered. */
+     *  composer buttons are offered. API models can use web search because
+     *  the app performs the search itself. */
     fun capabilitiesFor(persona: Persona): com.personalai.app.domain.ModelCapabilities {
         val model = models.value.firstOrNull { it.id == persona.modelId }
-        return engine.capabilities(model)
+        val caps = engine.capabilities(model)
+        return if (model != null && model.source != ModelSource.LOCAL) {
+            caps.copy(webAccess = caps.webAccess || true)
+        } else {
+            caps
+        }
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -134,11 +198,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         val hasAny = runCatching { repo.observePersonas().first().isNotEmpty() }.getOrDefault(false)
         if (hasAny) return
         val idsByName = mutableMapOf<String, Long>()
-        Seed.PERSONAS.forEach { p ->
+        com.personalai.app.data.Seed.PERSONAS.forEach { p ->
             repo.savePersona(p).valueOrNull()?.let { saved -> idsByName[saved.name] = saved.id }
         }
-        Seed.MEMORIES.forEach { repo.addMemory(it) }
-        Seed.sampleChats(idsByName).forEach { (chat, samples) ->
+        com.personalai.app.data.Seed.MEMORIES.forEach { repo.addMemory(it) }
+        com.personalai.app.data.Seed.sampleChats(idsByName).forEach { (chat, samples) ->
             val chatId = repo.createChat(
                 Persona(id = chat.personaId, name = chat.title),
                 title = chat.title,
@@ -183,10 +247,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private suspend fun maybeAddOpening(persona: Persona, chatId: Long, isNew: Boolean) {
         val existing = repo.lastMessage(chatId)
         if (existing == null) {
-            val opening = persona.greeting ?: Scenario.byId(persona.scenarioId).openingLine
+            val opening = persona.greeting ?: scenarioFor(persona).openingLine
             if (opening != null) {
                 val choices = if (persona.scenarioId == Scenario.GAME_MAKER_ID) {
-                    listOf("Pick up the brass key", "Call out for the captain", "Look over the rail")
+                    listOf(
+                        str(R.string.game_choice_key),
+                        str(R.string.game_choice_call),
+                        str(R.string.game_choice_rail),
+                    )
                 } else {
                     emptyList()
                 }
@@ -204,33 +272,46 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         chatId = chatId,
                         role = MessageRole.SYSTEM_NOTICE,
                         kind = MessageKind.NOTICE,
-                        text = "Demo engine — replies are pre-written samples. " +
-                            "Link a real model in Model Manager any time; everything else stays the same.",
+                        text = str(R.string.notice_demo_engine),
                     )
                 )
             }
         }
     }
 
-    fun sendMessage(chatId: Long, text: String, imagePaths: List<String> = emptyList()) {
+    fun sendMessage(
+        chatId: Long,
+        text: String,
+        imagePaths: List<String> = emptyList(),
+        useSearch: Boolean = false,
+    ) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || _generating.value) return
+        if (trimmed.isEmpty()) return
+        if (_generations.value.containsKey(chatId)) return
         viewModelScope.launch {
             val persona = currentPersona(chatId) ?: return@launch
-            repo.addMessage(Message(chatId = chatId, role = MessageRole.USER, text = trimmed))
-            generateReply(chatId, persona, trimmed, imagePaths = imagePaths)
+            repo.addMessage(
+                Message(
+                    chatId = chatId,
+                    role = MessageRole.USER,
+                    text = trimmed,
+                    imagePaths = imagePaths,
+                )
+            )
+            generateReply(chatId, persona, trimmed, imagePaths = imagePaths, useSearch = useSearch)
         }
     }
 
     fun chooseOption(chatId: Long, choice: String) = sendMessage(chatId, choice)
 
-    fun stopGeneration() {
-        generationJob?.cancel()
+    /** Stops the reply in one chat without touching other chats. */
+    fun stopGeneration(chatId: Long) {
+        generationJobs[chatId]?.cancel()
     }
 
     /** Removes ERROR bubbles and regenerates using the same user turn. */
-    fun retryLast() {
-        val (chatId, userText) = lastFailed ?: return
+    fun retryLast(chatId: Long) {
+        val userText = lastFailed[chatId] ?: return
         viewModelScope.launch {
             repo.messagesFor(chatId)
                 .filter { it.kind == MessageKind.ERROR }
@@ -238,6 +319,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             val persona = currentPersona(chatId) ?: return@launch
             generateReply(chatId, persona, userText, isRetry = true)
         }
+    }
+
+    fun isGenerating(chatId: Long): Boolean = _generations.value.containsKey(chatId)
+
+    fun generationFor(chatId: Long): Generation? = _generations.value[chatId]
+
+    fun importAttachment(uri: android.net.Uri, chatId: Long, onDone: (String?) -> Unit) {
+        viewModelScope.launch { onDone(attachments.import(uri, chatId)) }
     }
 
     fun requestImageGeneration(chatId: Long, prompt: String) {
@@ -249,10 +338,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             repo.addMessage(
                 Message(
                     chatId = chatId, role = MessageRole.USER,
-                    text = "Generate an image: $trimmed",
+                    text = str(R.string.chat_image_request, trimmed),
                 )
             )
-            _generating.value = true
+            _generations.value = _generations.value + (chatId to Generation())
             when (val result = router.generateImage(model, trimmed)) {
                 is AppResult.Ok -> {
                     repo.addMessage(
@@ -264,16 +353,16 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     )
                 }
                 is AppResult.Err -> {
-                    lastFailed = chatId to trimmed
+                    lastFailed[chatId] = trimmed
                     repo.addMessage(
                         Message(
                             chatId = chatId, role = MessageRole.ASSISTANT,
-                            kind = MessageKind.ERROR, text = result.error.userMessage,
+                            kind = MessageKind.ERROR, text = localizedError(result.error),
                         )
                     )
                 }
             }
-            _generating.value = false
+            _generations.value = _generations.value - chatId
         }
     }
 
@@ -282,23 +371,102 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         return repo.persona(chat.personaId)
     }
 
+    fun scenarioFor(persona: Persona): Scenario =
+        scenarios.value.firstOrNull { it.id == persona.scenarioId }
+            ?: Scenario.byId(Scenario.GENERAL_ID)
+
+    /** The scenario prompt this companion actually receives. */
+    fun effectiveScenarioPrompt(persona: Persona): String =
+        persona.scenarioPromptOverride?.takeIf { it.isNotBlank() }
+            ?: scenarioFor(persona).framingPrompt
+
+    /** The whole prompt the model sees, for the "scenario prompt" viewer. */
+    fun promptPreview(persona: Persona): String =
+        PromptComposer.preview(
+            globalPrompt = settings.value.globalSystemPrompt,
+            scenario = scenarioFor(persona),
+            persona = persona,
+            appLanguageTag = settings.value.languageTag,
+        )
+
+    fun updateScenarioPrompt(personaId: Long, prompt: String?) {
+        viewModelScope.launch {
+            val persona = repo.persona(personaId) ?: return@launch
+            repo.savePersona(
+                persona.copy(scenarioPromptOverride = prompt?.trim()?.takeIf { it.isNotBlank() })
+            )
+            notify(R.string.persona_scenario_prompt_saved)
+        }
+    }
+
+    fun saveScenario(scenario: Scenario, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            when (val result = repo.saveScenario(scenario)) {
+                is AppResult.Ok -> {
+                    notify(R.string.notice_scenario_saved)
+                    onDone(true)
+                }
+                is AppResult.Err -> {
+                    notify(localizedError(result.error))
+                    onDone(false)
+                }
+            }
+        }
+    }
+
+    fun deleteScenario(id: String) {
+        viewModelScope.launch {
+            repo.deleteScenario(id)
+            notify(R.string.notice_scenario_deleted)
+        }
+    }
+
+    // --- Generation ---------------------------------------------------------
+
     private fun generateReply(
         chatId: Long,
         persona: Persona,
         userText: String,
         isRetry: Boolean = false,
         imagePaths: List<String> = emptyList(),
+        useSearch: Boolean = false,
     ) {
-        generationJob?.cancel()
-        _generating.value = true
-        _streamingText.value = ""
-        _streamingImage.value = null
-        _pendingChoices.value = emptyList()
-        generationJob = viewModelScope.launch {
+        generationJobs[chatId]?.cancel()
+        _generations.value = _generations.value + (chatId to Generation(queued = true))
+        val job = viewModelScope.launch {
             var errorShown = false
             try {
                 val model = models.value.firstOrNull { it.id == persona.modelId }
-                _engineStatus.value = router.labelFor(model)
+                _engineStatus.value = engineLabelForModel(model)
+
+                // Optional web grounding: only when the user asked for it and
+                // the linked model can use it. Failures degrade silently.
+                var searchContext: String? = null
+                val canSearch = model?.capabilities?.webAccess == true ||
+                    (model != null && model.source != ModelSource.LOCAL)
+                if (useSearch && settings.value.webSearchEnabled && canSearch) {
+                    val results = WebSearch.search(userText)
+                    if (results.isEmpty()) {
+                        notify(R.string.chat_notice_no_results)
+                    } else {
+                        searchContext = WebSearch.format(results)
+                        repo.addMessage(
+                            Message(
+                                chatId = chatId,
+                                role = MessageRole.SYSTEM_NOTICE,
+                                kind = MessageKind.NOTICE,
+                                text = str(R.string.search_results_header) + ": " +
+                                    results.joinToString(" · ") {
+                                        runCatching { java.net.URI(it.url).host ?: it.url }
+                                            .getOrDefault(it.url)
+                                    },
+                            )
+                        )
+                    }
+                } else if (useSearch) {
+                    notify(R.string.chat_notice_search_unavailable)
+                }
+
                 val memoryTexts = if (settings.value.memoryEnabled) {
                     memories.value
                         .filter { it.personaId == null || it.personaId == persona.id }
@@ -308,9 +476,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 val systemPrompt = PromptComposer.compose(
                     globalPrompt = settings.value.globalSystemPrompt,
-                    scenario = Scenario.byId(persona.scenarioId),
+                    scenario = scenarioFor(persona),
                     persona = persona,
                     memories = memoryTexts,
+                    appLanguageTag = settings.value.languageTag,
                 )
                 val history = repo.historyTurns(chatId).takeLast(
                     (model?.historyTurns ?: 12) * 2
@@ -318,44 +487,66 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 var finalText = ""
                 var finalImage: String? = null
                 var finalChoices: List<String> = emptyList()
-                engine.generate(
-                    GenerateRequest(
-                        model = model,
-                        systemPrompt = systemPrompt,
-                        history = history,
-                        userText = userText,
-                        scenarioId = persona.scenarioId,
-                        imagePaths = imagePaths,
-                    )
-                ).collect { chunk ->
-                    when (chunk) {
-                        is GenerateChunk.Text -> {
-                            finalText = chunk.text
-                            _streamingText.value = chunk.text
-                        }
-                        is GenerateChunk.Image -> {
-                            finalImage = chunk.assetOrPath
-                            _streamingImage.value = chunk.assetOrPath
-                        }
-                        is GenerateChunk.Choices -> {
-                            finalChoices = chunk.choices
-                            _pendingChoices.value = chunk.choices
-                        }
-                        is GenerateChunk.Error -> {
-                            errorShown = true
-                            lastFailed = chatId to userText
-                            repo.addMessage(
-                                Message(
-                                    chatId = chatId, role = MessageRole.ASSISTANT,
-                                    kind = MessageKind.ERROR, text = chunk.message,
+
+                // The on-device engine cannot run two conversations at once:
+                // queue here, then flip the bubble from "waiting" to live.
+                engineMutex.withLock {
+                    _generations.value = _generations.value +
+                        (chatId to Generation(queued = false))
+                    engine.generate(
+                        GenerateRequest(
+                            model = model,
+                            systemPrompt = systemPrompt,
+                            history = history,
+                            userText = userText,
+                            scenarioId = persona.scenarioId,
+                            imagePaths = imagePaths,
+                            searchContext = searchContext,
+                        )
+                    ).collect { chunk ->
+                        when (chunk) {
+                            is GenerateChunk.Text -> {
+                                finalText = chunk.text
+                                _generations.value = _generations.value +
+                                    (chatId to Generation(text = chunk.text))
+                            }
+                            is GenerateChunk.Image -> {
+                                finalImage = chunk.assetOrPath
+                                _generations.value = _generations.value +
+                                    (chatId to Generation(text = finalText, image = finalImage))
+                            }
+                            is GenerateChunk.Choices -> {
+                                finalChoices = chunk.choices
+                                _generations.value = _generations.value +
+                                    (chatId to Generation(text = finalText, choices = chunk.choices))
+                            }
+                            is GenerateChunk.Error -> {
+                                errorShown = true
+                                lastFailed[chatId] = userText
+                                repo.addMessage(
+                                    Message(
+                                        chatId = chatId, role = MessageRole.ASSISTANT,
+                                        kind = MessageKind.ERROR,
+                                        text = chunk.error?.let(::localizedError) ?: chunk.message,
+                                    )
                                 )
-                            )
+                            }
+                            GenerateChunk.Done -> Unit
                         }
-                        GenerateChunk.Done -> Unit
                     }
                 }
+
                 if (!errorShown) {
-                    val text = finalText.ifBlank { _streamingText.value.orEmpty() }
+                    var text = finalText.ifBlank { _generations.value[chatId]?.text.orEmpty() }
+                    // Game Maker: lift the trailing numbered choices out of
+                    // every reply so the chips always come from the model.
+                    if (persona.scenarioId == Scenario.GAME_MAKER_ID && text.isNotBlank()) {
+                        val parsed = GameChoiceParser.parse(text)
+                        if (parsed.choices.isNotEmpty()) {
+                            text = parsed.text
+                            finalChoices = parsed.choices
+                        }
+                    }
                     if (text.isNotBlank() || finalImage != null) {
                         repo.addMessage(
                             Message(
@@ -367,21 +558,21 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             )
                         )
                     } else if (!isRetry) {
-                        lastFailed = chatId to userText
+                        lastFailed[chatId] = userText
                         repo.addMessage(
                             Message(
                                 chatId = chatId, role = MessageRole.ASSISTANT,
                                 kind = MessageKind.ERROR,
-                                text = "The reply came back empty. Tap Retry to try again.",
+                                text = str(R.string.err_empty_reply),
                             )
                         )
                     }
-                    lastFailed = null
+                    lastFailed.remove(chatId)
                     playReplyFeedback()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Stop button: persist whatever streamed so far.
-                val partial = _streamingText.value.orEmpty()
+                val partial = _generations.value[chatId]?.text.orEmpty()
                 if (partial.isNotBlank()) {
                     repo.addMessage(
                         Message(
@@ -391,22 +582,62 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     )
                 }
             } catch (e: Exception) {
-                lastFailed = chatId to userText
+                lastFailed[chatId] = userText
                 repo.addMessage(
                     Message(
                         chatId = chatId, role = MessageRole.ASSISTANT,
                         kind = MessageKind.ERROR,
-                        text = "Something went wrong: ${e.message ?: e.javaClass.simpleName}",
+                        text = str(R.string.error_with_detail, e.message ?: e.javaClass.simpleName),
                     )
                 )
             } finally {
-                _generating.value = false
-                _streamingText.value = null
-                _streamingImage.value = null
-                _pendingChoices.value = emptyList()
+                _generations.value = _generations.value - chatId
+                generationJobs.remove(chatId)
             }
         }
+        generationJobs[chatId] = job
     }
+
+    // --- Error localisation --------------------------------------------------
+
+    /** Every typed error reaches the user in the selected language; technical
+     *  detail (exception text) is kept verbatim inside the translated frame. */
+    fun localizedError(error: AppError): String = when (error.kind) {
+        ErrorKind.MODEL_NOT_FOUND -> str(R.string.err_model_not_found, error.detail)
+        ErrorKind.MODEL_INVALID -> str(R.string.err_model_invalid, error.detail)
+        ErrorKind.MODEL_IN_USE -> str(R.string.err_model_in_use)
+        ErrorKind.ENGINE_NOT_READY -> str(R.string.err_engine_not_ready)
+        ErrorKind.INFERENCE_FAILED -> str(R.string.err_inference_failed, error.detail)
+        ErrorKind.VALIDATION -> error.detail
+        ErrorKind.STORAGE -> str(R.string.err_storage, error.detail)
+        ErrorKind.NETWORK -> str(R.string.err_network, error.detail)
+        ErrorKind.UNSUPPORTED -> str(R.string.err_unsupported_feature, featureName(error.detail))
+        ErrorKind.UNKNOWN -> str(R.string.err_unknown, error.detail)
+        ErrorKind.MISSING_BASE_URL -> str(R.string.err_missing_base_url)
+        ErrorKind.MISSING_MODEL_NAME -> str(R.string.err_missing_model_name)
+        ErrorKind.MISSING_API_KEY -> str(R.string.err_missing_api_key)
+        ErrorKind.IMAGE_PROMPT_REQUIRED -> str(R.string.err_image_prompt_required)
+        ErrorKind.MODEL_PATH_REQUIRED -> str(R.string.err_model_path_required)
+        ErrorKind.MODEL_BAD_TYPE -> str(R.string.err_model_bad_type)
+        ErrorKind.MODEL_EMPTY -> str(R.string.err_model_empty)
+        ErrorKind.NO_MODEL_LINKED -> str(R.string.err_not_linked)
+        ErrorKind.EMPTY_REPLY -> str(R.string.err_empty_reply)
+    }
+
+    private fun featureName(key: String): String = when (key) {
+        "image" -> str(R.string.err_feature_image)
+        else -> key
+    }
+
+    // --- Copy helpers --------------------------------------------------------
+
+    /** What the per-message Copy button puts on the clipboard. */
+    fun textForCopy(text: String): String =
+        if (settings.value.copyRawMarkdown) text else Markdown.toPlainText(text)
+
+    fun copyModeLabel(): String =
+        if (settings.value.copyRawMarkdown) str(R.string.settings_copy_raw)
+        else str(R.string.settings_copy_rendered)
 
     // --- Real models: catalog download + SAF import ----------------------------
 
@@ -434,24 +665,26 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             temperature = model.temperature,
                             topK = model.topK,
                             historyTurns = model.historyTurns,
-                            gpuLayers = model.backend, // CPU files garbage on GPU
+                            gpuLayers = model.backend,
                             capabilities = model.capabilities,
                         )
                     )
                 }
                 _downloads.value = _downloads.value +
                     (model.id to DownloadUi(model.id, 100, model.sizeBytes, model.sizeBytes))
-                notify("${model.name} is ready — link it to a persona in the AI Profile.")
+                notify(str(R.string.model_ready_with_name, model.name))
                 onReady?.invoke()
             } catch (e: kotlinx.coroutines.CancellationException) {
-                // Stop: keep the .tmp partial; state keeps last percent for Resume.
                 _downloads.value = _downloads.value + (
-                    model.id to (_downloads.value[model.id]?.copy(error = "Paused — tap to resume") 
-                        ?: DownloadUi(model.id, 0, 0, model.sizeBytes, "Paused"))
+                    model.id to (_downloads.value[model.id]?.copy(error = str(R.string.download_paused))
+                        ?: DownloadUi(model.id, 0, 0, model.sizeBytes, str(R.string.download_paused)))
                     )
             } catch (e: Exception) {
                 _downloads.value = _downloads.value + (
-                    model.id to DownloadUi(model.id, _downloads.value[model.id]?.percent ?: 0, 0, model.sizeBytes, e.message ?: "Download failed")
+                    model.id to DownloadUi(
+                        model.id, _downloads.value[model.id]?.percent ?: 0, 0, model.sizeBytes,
+                        e.message ?: str(R.string.download_failed),
+                    )
                     )
             }
         }
@@ -468,9 +701,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             val path = downloader.importFromUri(uri) { pct -> _importProgress.value = pct }
             _importProgress.value = null
             if (path == null) {
-                notify("That file could not be imported as a model.")
+                notify(R.string.notice_model_import_failed)
             } else {
-                notify("Model copied into app storage — run Test Model to load it.")
+                notify(R.string.notice_model_imported)
             }
             onDone(path)
         }
@@ -481,7 +714,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun savePersona(persona: Persona, onDone: (AppResult<Persona>) -> Unit) {
         viewModelScope.launch {
             val result = repo.savePersona(persona)
-            if (result is AppResult.Err) notify(result.error.userMessage)
+            if (result is AppResult.Err) notify(localizedError(result.error))
             onDone(result)
         }
     }
@@ -489,8 +722,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun deletePersona(persona: Persona) {
         viewModelScope.launch {
             when (val result = repo.deletePersona(persona)) {
-                is AppResult.Ok -> notify("${persona.name} and their chats were removed.")
-                is AppResult.Err -> notify(result.error.userMessage)
+                is AppResult.Ok -> notify(str(R.string.notice_persona_deleted, persona.name))
+                is AppResult.Err -> notify(localizedError(result.error))
             }
         }
     }
@@ -498,7 +731,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun saveModel(model: AiModel, onDone: (AppResult<AiModel>) -> Unit) {
         viewModelScope.launch {
             val result = repo.saveModel(model)
-            if (result is AppResult.Err) notify(result.error.userMessage)
+            if (result is AppResult.Err) notify(localizedError(result.error))
             onDone(result)
         }
     }
@@ -511,12 +744,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         model.localPath?.let { path ->
                             runCatching { java.io.File(path).delete() }
                         }
-                        notify("${model.name} removed and its file deleted.")
+                        notify(str(R.string.notice_model_removed_file, model.name))
                     } else {
-                        notify("${model.name} removed (model file kept on disk).")
+                        notify(str(R.string.notice_model_removed, model.name))
                     }
                 }
-                is AppResult.Err -> notify(result.error.userMessage)
+                is AppResult.Err -> notify(localizedError(result.error))
             }
         }
     }
@@ -536,11 +769,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 else -> {
                     when {
                         model.baseUrl.isNullOrBlank() ->
-                            AppResult.Err(com.personalai.app.domain.AppError.Validation("Add the API base URL first."))
+                            AppResult.Err(AppError.MissingBaseUrl())
                         model.remoteModelName.isNullOrBlank() ->
-                            AppResult.Err(com.personalai.app.domain.AppError.Validation("Add the model name first."))
+                            AppResult.Err(AppError.MissingModelName())
                         model.source != ModelSource.OPENAI_COMPATIBLE && model.apiKey.isNullOrBlank() ->
-                            AppResult.Err(com.personalai.app.domain.AppError.Validation("Add the API key first."))
+                            AppResult.Err(AppError.MissingApiKey())
                         else -> AppResult.Ok(Unit)
                     }
                 }
@@ -548,13 +781,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             if (result is AppResult.Ok) {
                 notify(
                     if (model.source == ModelSource.LOCAL) {
-                        "Model loaded successfully" + (router.activeBackend()?.let { " · $it" } ?: "")
+                        str(R.string.model_test_loaded) + (router.activeBackend()?.let { " · $it" } ?: "")
                     } else {
-                        "Configuration looks good — it will be used on the next message."
+                        str(R.string.model_test_config_ok)
                     }
                 )
             } else {
-                notify((result as AppResult.Err).error.userMessage)
+                notify(localizedError((result as AppResult.Err).error))
             }
             onDone(result)
         }
@@ -566,10 +799,27 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun loadedModelName(): String? = router.loadedModelName()
 
+    private fun engineLabelForModel(model: AiModel?): String = when {
+        model == null -> str(R.string.engine_demo)
+        model.source == ModelSource.LOCAL && !model.localPath.isNullOrBlank() ->
+            str(R.string.engine_on_device) + " · " + model.name
+        model.source == ModelSource.LOCAL -> str(R.string.engine_demo)
+        model.source == ModelSource.ANTHROPIC -> "Claude · " + model.name
+        model.source == ModelSource.GEMINI -> "Gemini · " + model.name
+        else -> str(R.string.engine_api) + " · " + model.name
+    }
+
     /** Live engine label for a persona's linked model (recomposes with state). */
     fun engineLabelFor(persona: Persona?): String {
         val model = models.value.firstOrNull { it.id == persona?.modelId }
-        return router.labelFor(model)
+        return engineLabelForModel(model)
+    }
+
+    /** True when the companion answers through the on-device engine, whose
+     *  first token can take a while (model load + warm-up). */
+    fun usesOnDeviceEngine(persona: Persona?): Boolean {
+        val model = models.value.firstOrNull { it.id == persona?.modelId } ?: return false
+        return model.source == ModelSource.LOCAL && !model.localPath.isNullOrBlank()
     }
 
     /** True when the linked engine can answer right now: demo always can;
@@ -588,8 +838,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun addMemory(memory: MemoryItem) {
         viewModelScope.launch {
             when (val result = repo.addMemory(memory)) {
-                is AppResult.Ok -> notify("Memory saved.")
-                is AppResult.Err -> notify(result.error.userMessage)
+                is AppResult.Ok -> notify(R.string.notice_memory_saved)
+                is AppResult.Err -> notify(localizedError(result.error))
             }
         }
     }
@@ -601,7 +851,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun resetMemories(personaId: Long? = null) {
         viewModelScope.launch {
             repo.resetMemories(personaId)
-            notify("Memories reset.")
+            notify(R.string.notice_memory_reset)
         }
     }
 
@@ -630,13 +880,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         val msgs = repo.messagesFor(chatId)
         return buildString {
             appendLine("Personal AI — ${persona?.name ?: chat.title}")
-            appendLine("Exported ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())}")
+            appendLine("Exported ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(java.util.Date())}")
             appendLine("=".repeat(40))
             msgs.forEach { m ->
                 val who = when (m.role) {
-                    MessageRole.USER -> "You"
+                    MessageRole.USER -> str(R.string.chat_you)
                     MessageRole.ASSISTANT -> persona?.name ?: "AI"
-                    else -> "Notice"
+                    else -> str(R.string.chat_notice)
                 }
                 appendLine()
                 appendLine("[$who] ${com.personalai.app.util.formatMessageTime(m.createdAt)}")
@@ -649,7 +899,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun clearAllData() {
         viewModelScope.launch {
             repo.clearAllData()
-            notify("All chats, personas and memories were cleared.")
+            notify(R.string.notice_data_cleared)
         }
     }
 
@@ -683,8 +933,16 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
         if (s.vibrationEnabled) {
             runCatching {
-                val v = container.appContext.getSystemService(android.content.Context.VIBRATOR_SERVICE)
-                    as android.os.Vibrator
+                val v = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    val manager = container.appContext
+                        .getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
+                        as android.os.VibratorManager
+                    manager.defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    container.appContext.getSystemService(android.content.Context.VIBRATOR_SERVICE)
+                        as android.os.Vibrator
+                }
                 if (android.os.Build.VERSION.SDK_INT >= 26) {
                     v.vibrate(
                         android.os.VibrationEffect.createOneShot(
