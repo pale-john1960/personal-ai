@@ -431,7 +431,9 @@ as it compiled.
 
 **New features**
 - **Scenario Maker** (Explore → Scenario Maker): create/edit/delete custom
-  scenarios; they appear in Explore and in the companion editor.
+  scenarios; they appear in Explore and in the companion editor. Built-ins
+  are read-only but have **Duplicate & edit**, which copies one into a
+  custom scenario the owner can change.
 - **Reply language per companion** (AI Profile → Reply language): app
   language, follow my message, or an explicit language — injected as one
   short sentence (~6 tokens), never a translated prompt.
