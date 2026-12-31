@@ -133,6 +133,11 @@ class MainActivity : FragmentActivity() {
                 Localization.localizedContext(context, language)
             }
             androidx.compose.runtime.CompositionLocalProvider(
+                // The localized Context below is a configuration context, not an
+                // Activity, so Compose can no longer discover the registry owner
+                // through it. Provide the Activity explicitly: every screen uses
+                // rememberLauncherForActivityResult (mic, image/file pickers).
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides this@MainActivity,
                 androidx.compose.ui.platform.LocalContext provides localized,
                 LocalLayoutDirection provides if (language.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalAppLanguage provides language,
@@ -302,10 +307,14 @@ private fun AppRoot(vm: AppViewModel) {
                         ChatsScreen(
                             vm = vm,
                             onOpenChat = { nav.navigate(Routes.chat(it)) },
-                            onExplore = { nav.navigate(Routes.EXPLORE) },
-                            onMemory = { nav.navigate(Routes.MEMORY) },
-                            onSettings = { nav.navigate(Routes.SETTINGS) },
-                            onNewChat = { nav.navigate(Routes.EXPLORE) },
+                            onExplore = {
+                                nav.navigate(Routes.EXPLORE) { launchSingleTop = true }
+                            },
+                            onMemory = { nav.navigate(Routes.MEMORY) { launchSingleTop = true } },
+                            onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                            onNewChat = {
+                                nav.navigate(Routes.EXPLORE) { launchSingleTop = true }
+                            },
                             onOpenDrawer = { scope.launch { drawerState.open() } },
                         )
                     }
@@ -475,7 +484,7 @@ private fun AppDrawerContent(
             selected = false,
             onClick = {
                 close()
-                nav.navigate(entry.route)
+                nav.navigate(entry.route) { launchSingleTop = true }
             },
             modifier = Modifier.padding(horizontal = 12.dp),
         )
