@@ -4,8 +4,12 @@
 
     <!-- Inference is fully offline; INTERNET is only for optional API models. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Diagnostics reads the active network type; no data is uploaded. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Dictation (platform SpeechRecognizer) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Reply feedback (Settings → Vibration) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Reading user-supplied model files from shared storage
          (/storage/emulated/0/models/...). All-files access is requested
          interactively only when a user picks such a path. -->
