@@ -99,6 +99,13 @@
     <string name="settings_language">Language</string>
     <string name="settings_global_prompt">Global system prompt</string>
     <string name="settings_global_prompt_help">Prepended before every companion\'s own prompt — rules for all your AIs.</string>
+    <string name="settings_background">Background</string>
+    <string name="settings_background_artwork">Theme artwork</string>
+    <string name="settings_background_soft">Soft artwork (easier to read)</string>
+    <string name="settings_background_none">No background (plain colour)</string>
+    <string name="settings_background_artwork_desc">The full theme illustration behind every screen.</string>
+    <string name="settings_background_soft_desc">A faint hint of the artwork under a strong tint — text stays easy to read.</string>
+    <string name="settings_background_none_desc">No artwork at all: the flat theme colour, the most legible option.</string>
     <string name="settings_chat">Chat</string>
     <string name="settings_copy_mode">Copy format</string>
     <string name="settings_copy_raw">Raw Markdown</string>

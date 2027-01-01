@@ -33,6 +33,10 @@ data class AppSettings(
     val autoScrollEnabled: Boolean = true,
     /** Require device credential / biometrics when returning to the app. */
     val appLockEnabled: Boolean = false,
+    /** Backdrop behind every screen: "artwork" (theme art + scrim), "soft"
+     *  (faint art, strong scrim) or "none" (flat theme colour). See
+     *  [com.personalai.app.ui.components.BackgroundMode]. */
+    val backgroundMode: String = "artwork",
 )
 
 class SettingsStore(private val context: Context) {
@@ -51,6 +55,7 @@ class SettingsStore(private val context: Context) {
         val WEB_SEARCH = booleanPreferencesKey("web_search_enabled")
         val AUTO_SCROLL = booleanPreferencesKey("auto_scroll_enabled")
         val APP_LOCK = booleanPreferencesKey("app_lock_enabled")
+        val BACKGROUND_MODE = stringPreferencesKey("background_mode")
     }
 
     private fun read(p: Preferences): AppSettings = AppSettings(
@@ -68,6 +73,7 @@ class SettingsStore(private val context: Context) {
         webSearchEnabled = p[Keys.WEB_SEARCH] ?: true,
         autoScrollEnabled = p[Keys.AUTO_SCROLL] ?: true,
         appLockEnabled = p[Keys.APP_LOCK] ?: false,
+        backgroundMode = p[Keys.BACKGROUND_MODE] ?: "artwork",
     )
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p -> read(p) }
@@ -89,6 +95,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.WEB_SEARCH] = next.webSearchEnabled
             p[Keys.AUTO_SCROLL] = next.autoScrollEnabled
             p[Keys.APP_LOCK] = next.appLockEnabled
+            p[Keys.BACKGROUND_MODE] = next.backgroundMode
         }
     }
 }

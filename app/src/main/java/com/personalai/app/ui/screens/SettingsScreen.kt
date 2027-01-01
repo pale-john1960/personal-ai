@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -62,6 +63,7 @@ import com.personalai.app.data.Diagnostics
 import com.personalai.app.data.DiagnosticsSnapshot
 import com.personalai.app.ui.AppLanguage
 import com.personalai.app.ui.AppViewModel
+import com.personalai.app.ui.components.BackgroundMode
 import com.personalai.app.ui.components.GlassCard
 import com.personalai.app.ui.components.SectionHeader
 import com.personalai.app.ui.theme.THEMES
@@ -76,6 +78,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val settings by vm.settings.collectAsState()
     var themePicker by remember { mutableStateOf(false) }
     var languagePicker by remember { mutableStateOf(false) }
+    var backgroundPicker by remember { mutableStateOf(false) }
     var clearDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -115,6 +118,12 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     title = stringResource(R.string.settings_language),
                     value = languageName(settings.languageTag),
                     onClick = { languagePicker = true },
+                )
+                SettingRow(
+                    icon = Icons.Rounded.Wallpaper,
+                    title = stringResource(R.string.settings_background),
+                    value = backgroundLabel(settings.backgroundMode),
+                    onClick = { backgroundPicker = true },
                 )
             }
         }
@@ -301,6 +310,59 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         )
     }
 
+    if (backgroundPicker) {
+        AlertDialog(
+            onDismissRequest = { backgroundPicker = false },
+            title = { Text(stringResource(R.string.settings_background)) },
+            text = {
+                Column {
+                    BackgroundMode.entries.forEach { mode ->
+                        val selected = mode.id == settings.backgroundMode
+                        Surface(
+                            onClick = {
+                                vm.updateSettings { it.copy(backgroundMode = mode.id) }
+                                backgroundPicker = false
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = if (selected) {
+                                androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                null
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(mode.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = backgroundLabel(mode.id),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = stringResource(backgroundHelp(mode)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { backgroundPicker = false }) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
+
     if (languagePicker) {
         AlertDialog(
             onDismissRequest = { languagePicker = false },
@@ -395,6 +457,19 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+@Composable
+private fun backgroundLabel(modeId: String): String = when (BackgroundMode.byId(modeId)) {
+    BackgroundMode.ARTWORK -> stringResource(R.string.settings_background_artwork)
+    BackgroundMode.SOFT -> stringResource(R.string.settings_background_soft)
+    BackgroundMode.NONE -> stringResource(R.string.settings_background_none)
+}
+
+private fun backgroundHelp(mode: BackgroundMode): Int = when (mode) {
+    BackgroundMode.ARTWORK -> R.string.settings_background_artwork_desc
+    BackgroundMode.SOFT -> R.string.settings_background_soft_desc
+    BackgroundMode.NONE -> R.string.settings_background_none_desc
 }
 
 @Composable

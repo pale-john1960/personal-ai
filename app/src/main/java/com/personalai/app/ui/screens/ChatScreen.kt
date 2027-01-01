@@ -93,6 +93,7 @@ import com.personalai.app.domain.MessageRole
 import com.personalai.app.domain.Scenario
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.ArtworkImage
+import com.personalai.app.ui.components.BackgroundMode
 import com.personalai.app.ui.components.FaintArtworkBackground
 import com.personalai.app.ui.components.PersonaAvatar
 import com.personalai.app.ui.components.RichMessageText
@@ -238,8 +239,10 @@ fun ChatScreen(
         }
     }
 
+    val backgroundMode = remember(settings.backgroundMode) { BackgroundMode.byId(settings.backgroundMode) }
+
     Box(Modifier.fillMaxSize()) {
-        FaintArtworkBackground(asset = persona?.backgroundAsset)
+        FaintArtworkBackground(asset = persona?.backgroundAsset, mode = backgroundMode)
 
         Column(
             modifier = Modifier
@@ -503,7 +506,7 @@ private fun MessageBubble(
     if (isNotice) {
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
@@ -553,8 +556,8 @@ private fun MessageBubble(
             } else {
                 RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp)
             },
-            color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.96f)
-            else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            color = if (isUser) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
             modifier = Modifier.widthIn(max = 300.dp),
         ) {
@@ -640,7 +643,7 @@ private fun MessageBubble(
                 Surface(
                     onClick = { onChoose(choice) },
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.padding(vertical = 2.dp),
                 ) {
                     Text(
@@ -674,7 +677,7 @@ private fun StreamingBubble(
         Spacer(Modifier.width(8.dp))
         Surface(
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -756,7 +759,7 @@ private fun Composer(
     onImageGen: () -> Unit,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         modifier = Modifier.fillMaxWidth(),

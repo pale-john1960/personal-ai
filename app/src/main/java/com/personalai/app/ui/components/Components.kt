@@ -28,13 +28,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** Semi-transparent rounded card — the "glassmorphism" surface used across
- *  the reference design. Content sits on [MaterialTheme.colorScheme.surface]
- *  with a slight translucency so artwork behind it shows through. */
+ *  the reference design. Content sits on [MaterialTheme.colorScheme.surface].
+ *  Nearly opaque by default (0.96): text and labels must stay readable over
+ *  any background, so only a hint of the artwork shows through. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Int = 20,
-    alpha: Float = 0.9f,
+    alpha: Float = 0.96f,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -113,14 +114,14 @@ fun TraitChip(
     if (onClick != null) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
             onClick = onClick,
             content = content,
         )
     } else {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
             content = content,
         )
     }
@@ -175,26 +176,6 @@ fun EmptyState(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** Faint theme artwork behind content (chat screen ambience). */
-@Composable
-fun FaintArtworkBackground(asset: String?, modifier: Modifier = Modifier) {
-    if (asset == null) return
-    Box(modifier.fillMaxSize()) {
-        ArtworkImage(
-            asset = asset,
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.5f),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.15f))
         )
     }
 }

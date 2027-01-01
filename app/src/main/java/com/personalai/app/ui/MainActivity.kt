@@ -64,6 +64,8 @@ import androidx.navigation.navArgument
 import com.personalai.app.R
 import com.personalai.app.data.AppContainer
 import com.personalai.app.ui.components.ArtworkImage
+import com.personalai.app.ui.components.BackgroundMode
+import com.personalai.app.ui.components.backgroundScrim
 import com.personalai.app.ui.components.StatusDot
 import com.personalai.app.ui.screens.AboutScreen
 import com.personalai.app.ui.screens.ChatScreen
@@ -269,28 +271,36 @@ private fun AppRoot(vm: AppViewModel) {
             }
         },
     ) {
-        // Theme artwork backdrop behind every screen (like the mockup) —
-        // screens own their window insets, so this Scaffold consumes none.
-        Box(Modifier.fillMaxSize()) {
-            ArtworkImage(
-                asset = spec.backgroundAsset,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(0.85f),
-            )
+        // Backdrop behind every screen (like the mockup). Screens own their
+        // window insets, so this Scaffold consumes none. The user picks how
+        // much artwork shows: full, soft, or none (Settings → Appearance).
+        val backgroundMode = remember(settings.backgroundMode) {
+            BackgroundMode.byId(settings.backgroundMode)
+        }
+        val flatBackdrop = if (spec.backgroundAsset == null && backgroundMode.drawsArtwork) {
+            // Themes without artwork fall back to their hero gradient.
+            androidx.compose.ui.graphics.Brush.verticalGradient(listOf(spec.gradientStart, spec.gradientEnd))
+        } else {
+            androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.background)
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(flatBackdrop),
+        ) {
+            if (backgroundMode.drawsArtwork && spec.backgroundAsset != null) {
+                ArtworkImage(
+                    asset = spec.backgroundAsset,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(backgroundMode.artworkAlpha),
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.66f),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
-                            )
-                        )
-                    ),
+                    .backgroundScrim(backgroundMode, MaterialTheme.colorScheme.background),
             )
             androidx.compose.material3.Scaffold(
                 snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) },

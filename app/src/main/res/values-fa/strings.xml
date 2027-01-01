@@ -99,6 +99,13 @@
     <string name="settings_language">زبان</string>
     <string name="settings_global_prompt">پیام سیستمی سراسری</string>
     <string name="settings_global_prompt_help">پیش از پیام هر همراه قرار می‌گیرد — قواعد مشترک همه هوشمندهای شما.</string>
+    <string name="settings_background">پس‌زمینه</string>
+    <string name="settings_background_artwork">تصویر زمینه تم</string>
+    <string name="settings_background_soft">تصویر ملایم (خواناتر)</string>
+    <string name="settings_background_none">بدون پس‌زمینه (رنگ ساده)</string>
+    <string name="settings_background_artwork_desc">تصویر کامل تم پشت همه صفحه‌ها.</string>
+    <string name="settings_background_soft_desc">رد پای ملایم تصویر زیر رنگ قوی — متن خوانا می‌ماند.</string>
+    <string name="settings_background_none_desc">بدون هیچ تصویری: رنگ ساده تم، خواناترین گزینه.</string>
     <string name="settings_chat">گفتگو</string>
     <string name="settings_copy_mode">قالب کپی</string>
     <string name="settings_copy_raw">مارک‌داون خام</string>

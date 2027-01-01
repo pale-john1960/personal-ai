@@ -99,6 +99,13 @@
     <string name="settings_language">语言</string>
     <string name="settings_global_prompt">全局系统提示词</string>
     <string name="settings_global_prompt_help">添加在每个伙伴的提示词之前——对所有 AI 生效的规则。</string>
+    <string name="settings_background">背景</string>
+    <string name="settings_background_artwork">主题图案</string>
+    <string name="settings_background_soft">柔和图案（更易阅读）</string>
+    <string name="settings_background_none">无背景（纯色）</string>
+    <string name="settings_background_artwork_desc">每个屏幕后方显示完整的主题插图。</string>
+    <string name="settings_background_soft_desc">在浓厚的底色下保留淡淡的图案——文字依然易读。</string>
+    <string name="settings_background_none_desc">完全不显示图案：纯主题色，最易阅读。</string>
     <string name="settings_chat">聊天</string>
     <string name="settings_copy_mode">复制格式</string>
     <string name="settings_copy_raw">原始 Markdown</string>
