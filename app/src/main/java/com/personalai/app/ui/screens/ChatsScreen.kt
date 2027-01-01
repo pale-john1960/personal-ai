@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Person
@@ -224,6 +225,24 @@ fun ChatsScreen(
                     icon = Icons.AutoMirrored.Rounded.Chat,
                     title = stringResource(R.string.chats_empty),
                     subtitle = "Pick a companion or a scenario from Explore to start chatting.",
+                )
+            }
+        } else if (filtered.isEmpty()) {
+            // A tab or search with no matches used to render a blank area.
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                EmptyState(
+                    icon = when (tab) {
+                        1 -> Icons.Rounded.Favorite
+                        2 -> Icons.Rounded.PushPin
+                        else -> Icons.Rounded.Search
+                    },
+                    title = when {
+                        query.isNotBlank() -> stringResource(R.string.chats_no_search_results)
+                        tab == 1 -> stringResource(R.string.chats_no_favorites)
+                        tab == 2 -> stringResource(R.string.chats_no_pinned)
+                        else -> stringResource(R.string.chats_empty)
+                    },
+                    subtitle = stringResource(R.string.chats_filter_empty_hint),
                 )
             }
         } else {

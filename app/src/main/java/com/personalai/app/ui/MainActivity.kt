@@ -249,7 +249,17 @@ private fun AppRoot(vm: AppViewModel) {
     }
 
     val settings by vm.settings.collectAsState()
+    val settingsLoaded by vm.settingsLoaded.collectAsState()
     val spec = LocalThemeSpec.current
+
+    // The start destination is fixed ONCE, after the persisted settings have
+    // been read. Deriving it directly from `settings` meant NavHost rebuilt
+    // its graph when the defaults flipped to the stored values a few frames
+    // into every cold start (a source of inconsistent navigation states).
+    val startDestination = remember { mutableStateOf<String?>(null) }
+    if (settingsLoaded && startDestination.value == null) {
+        startDestination.value = if (settings.welcomeSeen) Routes.CHATS else Routes.WELCOME
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -287,9 +297,12 @@ private fun AppRoot(vm: AppViewModel) {
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             ) { padding ->
-                NavHost(
+                // Nothing is composed until the start destination is known, so
+                // the graph is built exactly once per session.
+                val start = startDestination.value
+                if (start != null) NavHost(
                     navController = nav,
-                    startDestination = if (settings.welcomeSeen) Routes.CHATS else Routes.WELCOME,
+                    startDestination = start,
                     modifier = Modifier.padding(padding),
                 ) {
                     composable(Routes.WELCOME) {

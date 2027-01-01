@@ -241,6 +241,7 @@ add("models_empty", "No models yet", "モデルはまだありません", "هن�
 add("models_download_starter", "Download a starter model", "starterモデルをダウンロード", "دانلود مدل شروع", "下载入门模型", "下載入門模型")
 add("models_add_manual_hint", "Add a model or API manually", "モデルやAPIを手動で追加", "افزودن دستی مدل یا API", "手动添加模型或 API", "手動新增模型或 API")
 add("models_delete_file_too", "Also delete the model file from storage", "ストレージからモデルファイルも削除", "فایل مدل را هم از حافظه حذف کن", "同时删除存储中的模型文件", "同時刪除儲存空間中的模型檔案")
+add("models_demo_card_body", "Built in — no model file needed. Any companion without a linked model chats with the demo engine; pick \"Demo engine\" in a companion's AI Profile to use it.", "内蔵 — モデルファイルは不要です。モデルをリンクしていないコンパニオンはデモエンジンで応答します。使うにはコンパニオンのAIプロフィールで「デモエンジン」を選んでください。", "داخلی — بدون نیاز به فایل مدل. هر همراهی که مدل به آن متصل نشده باشد با موتور نمایشی گفتگو می‌کند؛ برای استفاده، در پروفایل هوشمند همراه «موتور نمایشی» را انتخاب کنید.", "内置——无需模型文件。未关联模型的伙伴会使用演示引擎回复；在伙伴的 AI 资料中选择“演示引擎”即可使用。", "內建——無需模型檔案。未關聯模型的夥伴會使用示範引擎回覆；在夥伴的 AI 資料中選擇「示範引擎」即可使用。")
 add("models_loaded", "Loaded", "読み込み済み", "بارگذاری‌شده", "已加载", "已載入")
 add("models_load", "Load", "読み込む", "بارگذاری", "加载", "載入")
 add("models_unload", "Unload", "解除", "خالی کردن", "卸载", "卸載")
@@ -308,6 +309,10 @@ add("chats_delete_confirm", "Delete this chat and all its messages?", "このチ
 add("filter_all", "All", "すべて", "همه", "全部", "全部")
 add("filter_favorites", "Favorites", "お気に入り", "علاقه‌مندی‌ها", "收藏", "最愛")
 add("filter_pinned", "Pinned", "ピン留め", "سنجاق‌شده", "已置顶", "已置頂")
+add("chats_no_search_results", "No chats match your search", "検索に一致するチャットはありません", "هیچ گفتگویی با جستجوی شما مطابقت ندارد", "没有符合搜索的聊天", "沒有符合搜尋的聊天")
+add("chats_no_favorites", "No favorite chats yet", "お気に入りのチャットはまだありません", "هنوز گفتگوی مورد علاقه‌ای نیست", "还没有收藏的聊天", "還沒有收藏的聊天")
+add("chats_no_pinned", "No pinned chats yet", "ピン留めしたチャットはまだありません", "هنوز گفتگوی سنجاق‌شده‌ای نیست", "还没有置顶的聊天", "還沒有置頂的聊天")
+add("chats_filter_empty_hint", "Long-press a chat to pin it or add it to favorites.", "チャットを長押しするとピン留めやお気に入り登録ができます。", "برای سنجاق یا افزودن به مورد علاقه‌ها، یک گفتگو را نگه دارید.", "长按聊天即可置顶或收藏。", "長按聊天即可置頂或收藏。")
 add("chats_pinned", "Pinned", "ピン留め済み", "سنجاق‌شده", "已置顶", "已置頂")
 
 # ---------------------------------------------------------------- memory

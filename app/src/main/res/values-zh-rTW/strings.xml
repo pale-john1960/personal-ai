@@ -190,6 +190,7 @@
     <string name="models_download_starter">下載入門模型</string>
     <string name="models_add_manual_hint">手動新增模型或 API</string>
     <string name="models_delete_file_too">同時刪除儲存空間中的模型檔案</string>
+    <string name="models_demo_card_body">內建——無需模型檔案。未關聯模型的夥伴會使用示範引擎回覆；在夥伴的 AI 資料中選擇「示範引擎」即可使用。</string>
     <string name="models_loaded">已載入</string>
     <string name="models_load">載入</string>
     <string name="models_unload">卸載</string>
@@ -253,6 +254,10 @@
     <string name="filter_all">全部</string>
     <string name="filter_favorites">最愛</string>
     <string name="filter_pinned">已置頂</string>
+    <string name="chats_no_search_results">沒有符合搜尋的聊天</string>
+    <string name="chats_no_favorites">還沒有收藏的聊天</string>
+    <string name="chats_no_pinned">還沒有置頂的聊天</string>
+    <string name="chats_filter_empty_hint">長按聊天即可置頂或收藏。</string>
     <string name="chats_pinned">已置頂</string>
     <string name="memory_add">新增記憶</string>
     <string name="memory_reset">重設記憶</string>

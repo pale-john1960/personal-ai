@@ -190,6 +190,7 @@
     <string name="models_download_starter">starterモデルをダウンロード</string>
     <string name="models_add_manual_hint">モデルやAPIを手動で追加</string>
     <string name="models_delete_file_too">ストレージからモデルファイルも削除</string>
+    <string name="models_demo_card_body">内蔵 — モデルファイルは不要です。モデルをリンクしていないコンパニオンはデモエンジンで応答します。使うにはコンパニオンのAIプロフィールで「デモエンジン」を選んでください。</string>
     <string name="models_loaded">読み込み済み</string>
     <string name="models_load">読み込む</string>
     <string name="models_unload">解除</string>
@@ -253,6 +254,10 @@
     <string name="filter_all">すべて</string>
     <string name="filter_favorites">お気に入り</string>
     <string name="filter_pinned">ピン留め</string>
+    <string name="chats_no_search_results">検索に一致するチャットはありません</string>
+    <string name="chats_no_favorites">お気に入りのチャットはまだありません</string>
+    <string name="chats_no_pinned">ピン留めしたチャットはまだありません</string>
+    <string name="chats_filter_empty_hint">チャットを長押しするとピン留めやお気に入り登録ができます。</string>
     <string name="chats_pinned">ピン留め済み</string>
     <string name="memory_add">メモリを追加</string>
     <string name="memory_reset">メモリをリセット</string>

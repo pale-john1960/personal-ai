@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -103,6 +104,9 @@ fun ModelsScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
         )
 
+        // The built-in demo brain is always present: no file, no setup.
+        DemoEngineCard()
+
         if (models.isEmpty()) {
             EmptyState(
                 icon = Icons.Rounded.Memory,
@@ -182,6 +186,36 @@ fun ModelsScreen(
                 TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+/** The always-available demo brain: a visible entry point for the engine
+ *  that answers without any model file. */
+@Composable
+private fun DemoEngineCard() {
+    val spec = LocalThemeSpec.current
+    GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = spec.gold,
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.engine_demo),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.models_demo_card_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

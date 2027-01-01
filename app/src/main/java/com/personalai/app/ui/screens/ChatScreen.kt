@@ -145,6 +145,11 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
 
+    // Tell the ViewModel which conversation is on screen so it starts
+    // observing that chat's messages. Without this the chat opened empty
+    // (the v0.4.1 "blank chat screen" report).
+    LaunchedEffect(chatId) { vm.openChat(chatId) }
+
     fun scrollToLatest() {
         scope.launch {
             val last = messages.size - 1
@@ -280,8 +285,8 @@ fun ChatScreen(
                     if (generating) {
                         item(key = "streaming") {
                             StreamingBubble(
-                                text = generation?.text.orEmpty(),
-                                queued = generation?.queued == true,
+                                text = generation.text,
+                                queued = generation.queued,
                                 persona = persona,
                                 onDevice = vm.usesOnDeviceEngine(persona),
                             )

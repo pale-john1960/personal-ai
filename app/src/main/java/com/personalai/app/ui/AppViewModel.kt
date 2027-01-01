@@ -68,6 +68,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val settings: StateFlow<AppSettings> = container.settingsStore.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    /** Flips once the persisted settings have actually been read. Until then
+     *  [settings] still holds the defaults, so anything that must not react
+     *  to a default-then-real flip (the nav start destination) waits for this. */
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded
+
     val personas: StateFlow<List<Persona>> = repo.observePersonas()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val models: StateFlow<List<AiModel>> = repo.observeModels()
@@ -139,6 +145,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         viewModelScope.launch { seedIfEmpty() }
+        viewModelScope.launch {
+            // First real read of the persisted settings.
+            container.settingsStore.settings.first()
+            _settingsLoaded.value = true
+        }
         viewModelScope.launch {
             // Housekeeping: drop attachment folders of chats that no longer exist.
             val ids = chats.value.map { it.id }.toSet()
@@ -896,9 +907,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Clears every chat, companion, model and memory, then re-creates the
+     *  built-in demo companions so the app is never left empty (the demo
+     *  engine is always available, even with no model). */
     fun clearAllData() {
         viewModelScope.launch {
             repo.clearAllData()
+            seedIfEmpty()
             notify(R.string.notice_data_cleared)
         }
     }

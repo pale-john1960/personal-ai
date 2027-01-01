@@ -301,24 +301,47 @@ fun PersonaEditorScreen(
                     }
                     TextButton(onClick = { modelId = null }) { Text(stringResource(R.string.persona_model_unlink)) }
                 }
-                if (models.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(models, key = { it.id }) { model ->
-                            Surface(
-                                onClick = { modelId = model.id },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (model.id == modelId) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                                },
-                            ) {
-                                Text(
-                                    text = model.name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
+                // The built-in demo engine is always offered as the first
+                // choice, so a companion can be switched back to it without
+                // hunting for the "unlink" button.
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "demo") {
+                        Surface(
+                            onClick = { modelId = null },
+                            shape = RoundedCornerShape(14.dp),
+                            border = if (modelId == null) {
+                                androidx.compose.foundation.BorderStroke(1.dp, com.personalai.app.ui.theme.LocalThemeSpec.current.gold)
+                            } else {
+                                null
+                            },
+                            color = if (modelId == null) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(R.string.engine_demo),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    items(models, key = { it.id }) { model ->
+                        Surface(
+                            onClick = { modelId = model.id },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (model.id == modelId) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            },
+                        ) {
+                            Text(
+                                text = model.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }

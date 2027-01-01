@@ -190,6 +190,7 @@
     <string name="models_download_starter">Download a starter model</string>
     <string name="models_add_manual_hint">Add a model or API manually</string>
     <string name="models_delete_file_too">Also delete the model file from storage</string>
+    <string name="models_demo_card_body">Built in — no model file needed. Any companion without a linked model chats with the demo engine; pick \"Demo engine\" in a companion\'s AI Profile to use it.</string>
     <string name="models_loaded">Loaded</string>
     <string name="models_load">Load</string>
     <string name="models_unload">Unload</string>
@@ -253,6 +254,10 @@
     <string name="filter_all">All</string>
     <string name="filter_favorites">Favorites</string>
     <string name="filter_pinned">Pinned</string>
+    <string name="chats_no_search_results">No chats match your search</string>
+    <string name="chats_no_favorites">No favorite chats yet</string>
+    <string name="chats_no_pinned">No pinned chats yet</string>
+    <string name="chats_filter_empty_hint">Long-press a chat to pin it or add it to favorites.</string>
     <string name="chats_pinned">Pinned</string>
     <string name="memory_add">Add Memory</string>
     <string name="memory_reset">Reset Memory</string>

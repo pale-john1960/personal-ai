@@ -530,9 +530,10 @@ private fun DiagnosticsPanel(vm: AppViewModel) {
             )
         }
         DiagSection(stringResource(R.string.diag_section_model)) {
+            val loadedModel = snapshot.loadedModel
             DiagLine(
-                if (snapshot.loadedModel == null) stringResource(R.string.diag_model_none)
-                else stringResource(R.string.diag_model_loaded, snapshot.loadedModel!!)
+                if (loadedModel == null) stringResource(R.string.diag_model_none)
+                else stringResource(R.string.diag_model_loaded, loadedModel)
             )
             snapshot.modelBackend?.let { DiagLine(stringResource(R.string.diag_model_backend, it)) }
             if (snapshot.modelFileSize > 0) {

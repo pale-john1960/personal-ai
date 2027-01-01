@@ -190,6 +190,7 @@
     <string name="models_download_starter">دانلود مدل شروع</string>
     <string name="models_add_manual_hint">افزودن دستی مدل یا API</string>
     <string name="models_delete_file_too">فایل مدل را هم از حافظه حذف کن</string>
+    <string name="models_demo_card_body">داخلی — بدون نیاز به فایل مدل. هر همراهی که مدل به آن متصل نشده باشد با موتور نمایشی گفتگو می‌کند؛ برای استفاده، در پروفایل هوشمند همراه «موتور نمایشی» را انتخاب کنید.</string>
     <string name="models_loaded">بارگذاری‌شده</string>
     <string name="models_load">بارگذاری</string>
     <string name="models_unload">خالی کردن</string>
@@ -253,6 +254,10 @@
     <string name="filter_all">همه</string>
     <string name="filter_favorites">علاقه‌مندی‌ها</string>
     <string name="filter_pinned">سنجاق‌شده</string>
+    <string name="chats_no_search_results">هیچ گفتگویی با جستجوی شما مطابقت ندارد</string>
+    <string name="chats_no_favorites">هنوز گفتگوی مورد علاقه‌ای نیست</string>
+    <string name="chats_no_pinned">هنوز گفتگوی سنجاق‌شده‌ای نیست</string>
+    <string name="chats_filter_empty_hint">برای سنجاق یا افزودن به مورد علاقه‌ها، یک گفتگو را نگه دارید.</string>
     <string name="chats_pinned">سنجاق‌شده</string>
     <string name="memory_add">افزودن خاطره</string>
     <string name="memory_reset">بازنشانی خاطرات</string>
