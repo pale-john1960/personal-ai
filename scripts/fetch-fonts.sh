@@ -13,7 +13,9 @@ FILES=(Vazirmatn-Regular.ttf Vazirmatn-Medium.ttf Vazirmatn-Bold.ttf)
 
 mkdir -p "$DEST"
 for f in "${FILES[@]}"; do
-  out="$DEST/$(echo "$f" | tr '[:upper:]' '[:lower:]' | tr - '-' '_')"
+  # Vazirmatn-Regular.ttf -> vazirmatn_regular.ttf. (tr takes exactly two
+  # character sets; the old `tr - '-' '_'` form fails on GNU coreutils.)
+  out="$DEST/$(echo "$f" | tr '[:upper:]' '[:lower:]' | tr '-' '_')"
   if [ -s "$out" ]; then
     echo "already have $out"
     continue
