@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -93,9 +94,7 @@ fun ModelDownloadScreen(
                 )
             }
             Text(
-                text = "Real on-device AI — download a verified LiteRT-LM model " +
-                    "(runs fully offline once loaded) or import your own .litertlm file. " +
-                    "Models come from Hugging Face under their own licenses.",
+                text = stringResource(R.string.models_get_intro),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -112,8 +111,8 @@ fun ModelDownloadScreen(
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (importProgress != null) "Importing… $importProgress%"
-                        else "Import a model file (.litertlm)"
+                        if (importProgress != null) stringResource(R.string.models_importing, importProgress ?: 0)
+                        else stringResource(R.string.models_import_file)
                     )
                 }
             }
@@ -122,20 +121,44 @@ fun ModelDownloadScreen(
         item { SectionHeader(stringResource(R.string.models_starter_section), icon = Icons.Rounded.CloudDownload) }
 
         items(ModelCatalog.MODELS, key = { it.id }) { model ->
-            val state = downloads[model.id]
-            val registered = models.any { it.localPath?.endsWith(model.file) == true }
-            val isDownloaded = vm.isCatalogDownloaded(model) || state?.percent == 100
-            CatalogRow(
-                model = model,
-                statePercent = state?.percent ?: 0,
-                error = state?.error,
-                downloaded = isDownloaded,
-                registered = registered,
-                onPause = { vm.cancelDownload(model.id) },
-                onDownload = { vm.startDownload(model) },
+            CatalogEntry(model, models, downloads, vm)
+        }
+
+        item { SectionHeader(stringResource(R.string.models_gguf_section), icon = Icons.Rounded.Memory) }
+        item {
+            Text(
+                text = stringResource(R.string.models_gguf_section_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
+        items(ModelCatalog.GGUF_MODELS, key = { it.id }) { model ->
+            CatalogEntry(model, models, downloads, vm)
+        }
     }
+}
+
+/** One catalog card wired to the ViewModel's download state. */
+@Composable
+private fun CatalogEntry(
+    model: com.personalai.app.engine.CatalogModel,
+    models: List<com.personalai.app.domain.AiModel>,
+    downloads: Map<String, com.personalai.app.ui.AppViewModel.DownloadUi>,
+    vm: AppViewModel,
+) {
+    val state = downloads[model.id]
+    val registered = models.any { it.localPath?.endsWith(model.file) == true }
+    val downloaded = vm.isCatalogDownloaded(model) || state?.percent == 100
+    CatalogRow(
+        model = model,
+        statePercent = state?.percent ?: 0,
+        error = state?.error,
+        downloaded = downloaded,
+        registered = registered,
+        onPause = { vm.cancelDownload(model.id) },
+        onDownload = { vm.startDownload(model) },
+    )
 }
 
 @Composable
@@ -164,12 +187,25 @@ private fun CatalogRow(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = ModelCatalog.formatSize(model.sizeBytes) + " · ${model.backend} · " +
-                            "ctx ${model.contextSize} · t=${model.temperature} · " +
+                        text = ModelCatalog.formatSize(model.sizeBytes) + " · " +
+                            stringResource(
+                                if (model.format == com.personalai.app.domain.ModelFormat.GGUF) {
+                                    R.string.model_format_gguf
+                                } else {
+                                    R.string.model_format_litert
+                                }
+                            ) + " · ctx ${model.contextSize} · t=${model.temperature} · " +
                             model.blurb,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (model.note.isNotBlank()) {
+                        Text(
+                            text = model.note,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = spec.gold.copy(alpha = 0.85f),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 when {

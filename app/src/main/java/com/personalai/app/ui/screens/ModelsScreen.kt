@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -37,11 +38,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.personalai.app.domain.AiModel
+import com.personalai.app.domain.ModelFormat
 import com.personalai.app.domain.ModelSource
 import com.personalai.app.ui.AppViewModel
 import com.personalai.app.ui.components.EmptyState
@@ -240,16 +245,21 @@ private fun ModelRow(
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = model.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (model.source == ModelSource.LOCAL) {
+                            Spacer(Modifier.width(6.dp))
+                            FormatBadge(model.format)
+                        }
+                    }
                     Text(
-                        text = model.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = sourceLabel(model.source) + " · context ${model.contextSize}" +
-                            " · ${model.gpuLayers}" +
-                            " · t=${model.temperature} k=${model.topK} p=${model.topP}",
+                        text = modelSubtitle(model),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -293,6 +303,42 @@ private fun sourceLabel(source: ModelSource): String = when (source) {
     ModelSource.ANTHROPIC -> stringResource(R.string.models_source_anthropic)
     ModelSource.GEMINI -> stringResource(R.string.models_source_gemini)
     ModelSource.OTHER_API -> "Other API"
+}
+
+/** One-line technical summary under the model name. */
+@Composable
+private fun modelSubtitle(model: AiModel): String {
+    val parts = mutableListOf<String>()
+    parts += sourceLabel(model.source)
+    if (model.source == ModelSource.LOCAL) {
+        parts += if (model.format == ModelFormat.GGUF) "llama.cpp · CPU" else model.gpuLayers
+    }
+    parts += "context ${model.contextSize}"
+    parts += "t=${model.temperature} k=${model.topK} p=${model.topP}"
+    return parts.joinToString(" · ")
+}
+
+/** Which engine runs a local model: the container format, as a small chip. */
+@Composable
+private fun FormatBadge(format: ModelFormat) {
+    val spec = LocalThemeSpec.current
+    val label = when (format) {
+        ModelFormat.GGUF -> stringResource(R.string.model_format_gguf)
+        ModelFormat.LITERT -> stringResource(R.string.model_format_litert)
+    }
+    val tint = if (format == ModelFormat.GGUF) spec.gold else MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .border(BorderStroke(1.dp, tint.copy(alpha = 0.7f)), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+        )
+    }
 }
 
 private fun capabilitySummary(model: AiModel): String {

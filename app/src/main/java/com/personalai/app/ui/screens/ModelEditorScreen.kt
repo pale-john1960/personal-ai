@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.personalai.app.domain.AiModel
+import com.personalai.app.domain.ModelFormat
+import com.personalai.app.engine.ModelFormatDetector
 import com.personalai.app.domain.AppResult
 import com.personalai.app.domain.ModelCapabilities
 import com.personalai.app.domain.ModelSource
@@ -96,10 +98,18 @@ fun ModelEditorScreen(
         }
     }
 
+    /** Live format of the typed/picked path — drives the GGUF hints. */
+    val detectedFormat: ModelFormat = if (source == ModelSource.LOCAL) {
+        ModelFormatDetector.fromPath(localPath) ?: ModelFormat.LITERT
+    } else {
+        ModelFormat.LITERT
+    }
+
     fun buildModel(): AiModel = AiModel(
         id = modelId ?: 0,
         name = name.trim(),
         source = source,
+        format = detectedFormat,
         localPath = localPath.trim().ifBlank { null },
         baseUrl = baseUrl.trim().ifBlank { null },
         remoteModelName = remoteModelName.trim().ifBlank { null },
@@ -119,7 +129,17 @@ fun ModelEditorScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            vm.importModelFromUri(uri) { path -> if (path != null) localPath = path }
+            vm.importModelFromUri(uri) { path ->
+                if (path != null) {
+                    localPath = path
+                    if (name.isBlank()) {
+                        name = ModelFormatDetector.stripKnownExtension(path.substringAfterLast('/'))
+                    }
+                    if (ModelFormatDetector.fromPath(path) == ModelFormat.GGUF && contextSize == "8192") {
+                        contextSize = GGUF_DEFAULT_CONTEXT.toString()
+                    }
+                }
+            }
         }
     }
 
@@ -201,7 +221,7 @@ fun ModelEditorScreen(
                 OutlinedTextField(
                     value = localPath,
                     onValueChange = { localPath = it },
-                    label = { Text("Model path (.litertlm or .task)") },
+                    label = { Text(stringResource(R.string.model_path_label)) },
                     supportingText = {
                         Text(
                             if (localPath.startsWith("content://")) {
@@ -221,6 +241,9 @@ fun ModelEditorScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (localPath.isNotBlank()) {
+                    DetectedFormatLine(format = detectedFormat)
+                }
                 if (localPath.startsWith("/storage/") || localPath.startsWith("/sdcard/")) {
                     androidx.compose.material3.TextButton(onClick = {
                         // API 30+: open the All-files-access page for this app.
@@ -304,10 +327,19 @@ fun ModelEditorScreen(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "GPU Layer",
+                        stringResource(R.string.model_gpu_layer),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (detectedFormat == ModelFormat.GGUF) {
+                        // The GGUF engine ships the CPU backend only.
+                        Text(
+                            stringResource(R.string.model_gguf_cpu_only),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         listOf("Auto", "GPU", "CPU").forEach { option ->
                             RadioButton(
@@ -317,6 +349,7 @@ fun ModelEditorScreen(
                             )
                             Text(option, style = MaterialTheme.typography.labelMedium)
                         }
+                    }
                     }
                 }
             }
@@ -444,6 +477,27 @@ fun ModelEditorScreen(
         }
     }
 }
+
+/** "Detected: GGUF · runs with llama.cpp on the CPU" under the path field. */
+@Composable
+private fun DetectedFormatLine(format: ModelFormat) {
+    val spec = LocalThemeSpec.current
+    val (icon, text) = when (format) {
+        ModelFormat.GGUF -> Icons.Rounded.CheckCircle to stringResource(R.string.model_format_detected_gguf)
+        ModelFormat.LITERT -> Icons.Rounded.CheckCircle to stringResource(R.string.model_format_detected_litert)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = spec.gold, modifier = Modifier.height(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private const val GGUF_DEFAULT_CONTEXT = 4096
 
 @Composable
 private fun CapabilitySwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
