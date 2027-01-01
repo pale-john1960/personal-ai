@@ -7,7 +7,7 @@ import java.io.File
 /** Validates a local model file for the Add Model "Test Model" action.
  *  Pure JVM (java.io.File) so it is unit-testable. */
 object ModelFileValidator {
-    val SUPPORTED_EXTENSIONS = listOf(".litertlm", ".task")
+    val SUPPORTED_EXTENSIONS: List<String> = ModelFormatDetector.SUPPORTED_EXTENSIONS
 
     fun validate(path: String): AppResult<File> {
         val trimmed = path.trim()

@@ -633,6 +633,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         ErrorKind.MODEL_EMPTY -> str(R.string.err_model_empty)
         ErrorKind.NO_MODEL_LINKED -> str(R.string.err_not_linked)
         ErrorKind.EMPTY_REPLY -> str(R.string.err_empty_reply)
+        ErrorKind.GGUF_UNAVAILABLE ->
+            if (error.detail.isBlank()) str(R.string.err_gguf_unavailable)
+            else str(R.string.err_gguf_unavailable_detail, error.detail)
     }
 
     private fun featureName(key: String): String = when (key) {
@@ -677,6 +680,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             topK = model.topK,
                             historyTurns = model.historyTurns,
                             gpuLayers = model.backend,
+                            format = model.format,
                             capabilities = model.capabilities,
                         )
                     )
@@ -741,7 +745,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun saveModel(model: AiModel, onDone: (AppResult<AiModel>) -> Unit) {
         viewModelScope.launch {
-            val result = repo.saveModel(model)
+            val result = repo.saveModel(model.withDetectedFormat())
             if (result is AppResult.Err) notify(localizedError(result.error))
             onDone(result)
         }
@@ -763,6 +767,17 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 is AppResult.Err -> notify(localizedError(result.error))
             }
         }
+    }
+
+    /** Local models get their format from the file itself on every save, so
+     *  a typed or renamed path still lands on the right engine. */
+    private fun AiModel.withDetectedFormat(): AiModel {
+        if (source != ModelSource.LOCAL) return this
+        val path = localPath?.trim().orEmpty()
+        if (path.isEmpty()) return this
+        val detected = com.personalai.app.engine.ModelFormatDetector.detect(java.io.File(path))
+            ?: com.personalai.app.engine.ModelFormatDetector.fromPath(path) ?: return this
+        return copy(format = detected)
     }
 
     /** Test Model: for local models performs a REAL engine load (seconds);

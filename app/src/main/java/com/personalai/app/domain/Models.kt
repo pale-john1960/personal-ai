@@ -11,6 +11,20 @@ package com.personalai.app.domain
 
 enum class ModelSource { LOCAL, OPENAI_COMPATIBLE, ANTHROPIC, GEMINI, OTHER_API }
 
+/** Container format of a local model file — decides which on-device engine
+ *  runs it. Detected from the file itself (magic bytes + extension), never
+ *  guessed from the name: a `.gguf` renamed to `.litertlm` still loads as
+ *  GGUF. API models are unaffected. */
+enum class ModelFormat {
+    /** Google's LiteRT-LM container (`.litertlm`, `.task`) — GPU-capable. */
+    LITERT,
+    /** llama.cpp's GGUF container (`.gguf`) — runs on the CPU via llama.cpp. */
+    GGUF,
+    ;
+
+    val isGguf: Boolean get() = this == GGUF
+}
+
 /** What a model can do. Drives the UI: composer buttons (attach / mic /
  *  camera) appear only when the linked model supports them, and unsupported
  *  requests produce a friendly notice instead of a dead end. */
@@ -29,6 +43,8 @@ data class AiModel(
     val id: Long = 0,
     val name: String,
     val source: ModelSource = ModelSource.LOCAL,
+    /** Container format of [localPath] (local models only). */
+    val format: ModelFormat = ModelFormat.LITERT,
     val localPath: String? = null,
     val baseUrl: String? = null,
     val remoteModelName: String? = null,

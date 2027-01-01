@@ -1,14 +1,22 @@
 package com.personalai.app.engine
 
 import com.personalai.app.domain.ModelCapabilities
+import com.personalai.app.domain.ModelFormat
 
 /**
- * Starter-model catalog for the built-in downloader. All entries are real
- * `.litertlm` files hosted by `litert-community` on Hugging Face — URLs and
- * sizes verified against the HF API. Each carries tuned defaults (context,
- * sampler, history depth, backend) so models work sensibly out of the box;
- * everything stays editable per model in Model Manager. Models download at
- * runtime under their own licenses; nothing is bundled with the APK.
+ * Starter-model catalog for the built-in downloader — two families:
+ *
+ * - **LiteRT-LM** (`.litertlm`, [ModelFormat.LITERT]) files hosted by
+ *   `litert-community` on Hugging Face; GPU-capable, Google's mobile runtime.
+ * - **GGUF** (`.gguf`, [ModelFormat.GGUF]) files from the model vendors and
+ *   ggml-org / unsloth mirrors, run by llama.cpp on the CPU — the same files
+ *   every desktop llama.cpp user runs.
+ *
+ * Every URL and size was verified against the Hugging Face API. Each entry
+ * carries tuned defaults (context, sampler, history depth, backend) so
+ * models work sensibly out of the box; everything stays editable per model
+ * in Model Manager. Models download at runtime under their own licenses;
+ * nothing is bundled with the APK.
  */
 data class CatalogModel(
     val id: String,
@@ -24,6 +32,10 @@ data class CatalogModel(
     val topK: Int,
     val historyTurns: Int,
     val capabilities: ModelCapabilities,
+    /** Container format — decides which on-device engine runs the file. */
+    val format: ModelFormat = ModelFormat.LITERT,
+    /** Free-text note shown on the download card (license family, needs). */
+    val note: String = "",
 )
 
 object ModelCatalog {
@@ -180,7 +192,117 @@ object ModelCatalog {
         ),
     )
 
-    fun byId(id: String): CatalogModel? = MODELS.firstOrNull { it.id == id }
+    /** Verified GGUF starter models (llama.cpp, CPU). Q4_K_M is the
+     *  quality/memory sweet spot recommended for phones. */
+    val GGUF_MODELS: List<CatalogModel> = listOf(
+        CatalogModel(
+            id = "gguf-gemma3-270m",
+            name = "Gemma 3 270M (GGUF)",
+            file = "gemma-3-270m-it-Q8_0.gguf",
+            url = "https://huggingface.co/ggml-org/gemma-3-270m-it-GGUF/resolve/main/gemma-3-270m-it-Q8_0.gguf",
+            sizeBytes = 291_545_600L,
+            blurb = "Tiny and fast — the easiest first GGUF. Fine for short chats; " +
+                "too small for long stories.",
+            backend = "CPU",
+            contextSize = 2048,
+            temperature = 0.7,
+            topK = 40,
+            historyTurns = 6,
+            capabilities = ModelCapabilities(text = true),
+            format = ModelFormat.GGUF,
+            note = "Gemma Terms of Use",
+        ),
+        CatalogModel(
+            id = "gguf-qwen25-05b",
+            name = "Qwen2.5 0.5B Instruct (GGUF)",
+            file = "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+            url = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+            sizeBytes = 491_400_032L,
+            blurb = "Snappy multilingual chat model (incl. Persian) — the smallest " +
+                "model that still writes sensible paragraphs.",
+            backend = "CPU",
+            contextSize = 4096,
+            temperature = 0.7,
+            topK = 40,
+            historyTurns = 8,
+            capabilities = ModelCapabilities(text = true),
+            format = ModelFormat.GGUF,
+            note = "Apache 2.0",
+        ),
+        CatalogModel(
+            id = "gguf-gemma3-1b",
+            name = "Gemma 3 1B IT (GGUF) ⭐",
+            file = "gemma-3-1b-it-Q4_K_M.gguf",
+            url = "https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
+            sizeBytes = 806_058_240L,
+            blurb = "Google's mobile-tuned 1B model in GGUF form — clear, friendly " +
+                "answers on any phone.",
+            backend = "CPU",
+            contextSize = 4096,
+            temperature = 0.8,
+            topK = 40,
+            historyTurns = 10,
+            capabilities = ModelCapabilities(text = true),
+            format = ModelFormat.GGUF,
+            note = "Gemma Terms of Use",
+        ),
+        CatalogModel(
+            id = "gguf-llama32-1b",
+            name = "Llama 3.2 1B Instruct (GGUF)",
+            file = "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            sizeBytes = 807_694_368L,
+            blurb = "Meta's lightweight chat model — a clear step up in quality.",
+            backend = "CPU",
+            contextSize = 4096,
+            temperature = 0.8,
+            topK = 40,
+            historyTurns = 10,
+            capabilities = ModelCapabilities(text = true),
+            format = ModelFormat.GGUF,
+            note = "Llama Community License",
+        ),
+        CatalogModel(
+            id = "gguf-qwen25-15b",
+            name = "Qwen2.5 1.5B Instruct (GGUF)",
+            file = "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+            url = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+            sizeBytes = 1_117_320_736L,
+            blurb = "Balanced coding, math and multilingual chat (incl. Persian). " +
+                "Needs a mid-range+ phone.",
+            backend = "CPU",
+            contextSize = 4096,
+            temperature = 0.7,
+            topK = 40,
+            historyTurns = 10,
+            capabilities = ModelCapabilities(text = true),
+            format = ModelFormat.GGUF,
+            note = "Apache 2.0",
+        ),
+        CatalogModel(
+            id = "gguf-llama32-3b",
+            name = "Llama 3.2 3B Instruct (GGUF) ⭐ stories",
+            file = "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+            sizeBytes = 2_019_377_600L,
+            blurb = "The best GGUF storyteller here — punchy prose and fast pacing " +
+                "for adventure games. 6 GB+ RAM recommended.",
+            backend = "CPU",
+            contextSize = 4096,
+            temperature = 0.9,
+            topK = 40,
+            historyTurns = 12,
+            capabilities = ModelCapabilities(text = true),
+            format = ModelFormat.GGUF,
+            note = "Llama Community License",
+        ),
+    )
+
+    fun byId(id: String): CatalogModel? =
+        MODELS.firstOrNull { it.id == id } ?: GGUF_MODELS.firstOrNull { it.id == id }
+
+    fun byFileName(fileName: String): CatalogModel? =
+        MODELS.firstOrNull { it.file == fileName } ?: GGUF_MODELS.firstOrNull { it.file == fileName }
 
     fun formatSize(bytes: Long): String = when {
         bytes >= 1L shl 30 -> "%.1f GB".format(bytes / 1e9)

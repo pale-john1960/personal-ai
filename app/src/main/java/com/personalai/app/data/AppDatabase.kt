@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MemoryEntity::class,
         ScenarioEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,9 +44,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 → v5: the model file format (LITERT / GGUF) that selects the
+         *  on-device engine. Existing rows default to LITERT. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE models ADD COLUMN format TEXT NOT NULL DEFAULT 'LITERT'")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "personal-ai.db")
-                .addMigrations(MIGRATION_3_4)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                 // Destructive fallback only for pre-v3 debug installs.
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()

@@ -12,20 +12,25 @@ package com.personalai.app.domain
  *  - Follow the blood trail
  *  A) Climb the rigging
  *  ```
- *  Bold/italic markers around a choice are tolerated, blank lines between
+ *  Bold markers around the number and/or the choice (`**1.** **Hide**`)
+ *  are tolerated, blank lines between
  *  choices are allowed, and a short closing line after the list (e.g.
  *  "What do you do?") is preserved in the story text. Anything that does not
  *  look like a list is left untouched — this parser must never eat story
  *  text. */
 object GameChoiceParser {
+    // Bold/italic markers may wrap the number AND the choice, separately
+    // ("**1.** **Hide**"), so up to two marker runs are allowed on each side.
+    private const val MARKERS = """(?:(?:\*\*|__)\s*){0,2}"""
+    private const val TRAILING_MARKERS = """\s*(?:(?:\*\*|__)\s*)*$"""
     private val NUMBERED = Regex(
-        """^\s*(?:\*\*|__)?\s*(\d{1,2})\s*[.):\-–]\s*(.+?)\s*(?:\*\*|__)?\s*$""",
+        """^\s*$MARKERS(\d{1,2})\s*[.):\-–]\s*$MARKERS(.+?)$TRAILING_MARKERS""",
     )
     private val BULLETED = Regex(
-        """^\s*(?:\*\*|__)?\s*[-*•]\s+(.+?)\s*(?:\*\*|__)?\s*$""",
+        """^\s*$MARKERS[-*•]\s+$MARKERS(.+?)$TRAILING_MARKERS""",
     )
     private val LETTERED = Regex(
-        """^\s*(?:\*\*|__)?\s*([A-Za-z])\s*[.)]\s*(.+?)\s*(?:\*\*|__)?\s*$""",
+        """^\s*$MARKERS([A-Za-z])\s*[.)]\s*$MARKERS(.+?)$TRAILING_MARKERS""",
     )
 
     data class Result(val text: String, val choices: List<String>)

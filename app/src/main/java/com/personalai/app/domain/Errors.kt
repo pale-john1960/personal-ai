@@ -26,6 +26,7 @@ enum class ErrorKind {
     MODEL_EMPTY,
     NO_MODEL_LINKED,
     EMPTY_REPLY,
+    GGUF_UNAVAILABLE,
 }
 
 sealed class AppError(
@@ -97,7 +98,7 @@ sealed class AppError(
         AppError("Enter or pick a model file path first.", ErrorKind.MODEL_PATH_REQUIRED)
 
     class ModelBadType :
-        AppError("expected a .litertlm or .task file.", ErrorKind.MODEL_BAD_TYPE)
+        AppError("expected a .litertlm, .task or .gguf file.", ErrorKind.MODEL_BAD_TYPE)
 
     class ModelEmpty :
         AppError("the file is empty.", ErrorKind.MODEL_EMPTY)
@@ -110,6 +111,14 @@ sealed class AppError(
 
     class EmptyReply :
         AppError("The model returned an empty reply.", ErrorKind.EMPTY_REPLY)
+
+    /** The GGUF engine cannot run here: Android older than 9, a 32-bit
+     *  device, or its native library failed to load ([detail] says which). */
+    class GgufUnavailable(detail: String = "") :
+        AppError(
+            "GGUF models need Android 9 or newer and a 64-bit device. $detail".trim(),
+            ErrorKind.GGUF_UNAVAILABLE, detail,
+        )
 }
 
 sealed class AppResult<out T> {

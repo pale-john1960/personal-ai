@@ -5,6 +5,7 @@ import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import com.personalai.app.engine.ModelFormatDetector
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -105,9 +106,17 @@ class ModelDownloader(private val context: Context) {
                 ?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 }?.takeIf { it.isNotBlank() }
-                ?: "imported-model.litertlm"
-            val dest = File(modelsDir(), name)
-            val tmp = File(modelsDir(), "$name.tmp")
+                ?: "imported-model"
+            // The extension decides which engine runs the file, so make sure
+            // the imported copy really has one — from the picker's name, else
+            // from the file's magic bytes once it has been copied.
+            val finalName = if (ModelFormatDetector.fromPath(name) != null) {
+                name
+            } else {
+                ModelFormatDetector.stripKnownExtension(name) + ".importing"
+            }
+            var dest = File(modelsDir(), finalName)
+            val tmp = File(modelsDir(), "$finalName.tmp")
             try {
                 val size = resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
                 resolver.openInputStream(uri)?.use { input ->
@@ -125,6 +134,11 @@ class ModelDownloader(private val context: Context) {
                         output.flush()
                     }
                 } ?: error("Could not open the selected file.")
+                if (finalName.endsWith(".importing")) {
+                    val format = com.personalai.app.engine.ModelFormatDetector.detect(tmp)
+                        ?: error("Not a recognised model file (expected a GGUF or LiteRT-LM header).")
+                    dest = File(modelsDir(), ModelFormatDetector.stripKnownExtension(finalName) + ModelFormatDetector.extensionFor(format))
+                }
                 if (!tmp.renameTo(dest)) error("Could not move the model into place.")
                 dest.absolutePath
             } catch (e: kotlinx.coroutines.CancellationException) {

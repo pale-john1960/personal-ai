@@ -12,6 +12,7 @@ import com.personalai.app.domain.Message
 import com.personalai.app.domain.MessageKind
 import com.personalai.app.domain.MessageRole
 import com.personalai.app.domain.ModelCapabilities
+import com.personalai.app.domain.ModelFormat
 import com.personalai.app.domain.ModelSource
 import com.personalai.app.domain.Persona
 import com.personalai.app.domain.ResponseLanguage
@@ -29,6 +30,8 @@ data class ModelEntity(
     val name: String,
     val source: String,
     val localPath: String?,
+    /** [ModelFormat] name; `LITERT` for rows created before schema v5. */
+    @ColumnInfo(defaultValue = "LITERT") val format: String,
     val baseUrl: String?,
     val remoteModelName: String?,
     val apiKey: String?,
@@ -45,6 +48,7 @@ data class ModelEntity(
     fun toDomain(): AiModel = AiModel(
         id = id, name = name,
         source = runCatching { ModelSource.valueOf(source) }.getOrDefault(ModelSource.LOCAL),
+        format = runCatching { ModelFormat.valueOf(format) }.getOrDefault(ModelFormat.LITERT),
         localPath = localPath, baseUrl = baseUrl, remoteModelName = remoteModelName,
         apiKey = apiKey, contextSize = contextSize, gpuLayers = gpuLayers,
         temperature = temperature, topK = topK, topP = topP,
@@ -56,6 +60,7 @@ data class ModelEntity(
     companion object {
         fun from(m: AiModel): ModelEntity = ModelEntity(
             id = m.id, name = m.name, source = m.source.name,
+            format = m.format.name,
             localPath = m.localPath, baseUrl = m.baseUrl, remoteModelName = m.remoteModelName,
             apiKey = m.apiKey, contextSize = m.contextSize, gpuLayers = m.gpuLayers,
             temperature = m.temperature, topK = m.topK, topP = m.topP,

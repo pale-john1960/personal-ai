@@ -67,6 +67,9 @@ android {
         resources {
             // LiteRT-LM and Compose both ship duplicate meta files; keep first.
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Jackson (pulled in by llama-android) ships duplicate licence/notice
+            // files that clash with other libraries.
+            excludes += "/META-INF/{LICENSE.md,LICENSE-notice.md,NOTICE.md,LICENSE,NOTICE,DEPENDENCIES,versions/9/OSGI-INF/MANIFEST.MF}"
         }
     }
 }
@@ -97,6 +100,12 @@ dependencies {
 
     // On-device inference (LiteRT-LM). Pinned exactly — upgrades are deliberate, tested steps.
     implementation(libs.litertlm.android)
+
+    // GGUF models on device via llama.cpp (java-llama.cpp Android AAR: CPU backend,
+    // arm64-v8a + x86_64, 16 KB page aligned) plus its Kotlin Flow streaming
+    // facade. Pinned exactly like LiteRT-LM — upgrades are deliberate steps.
+    implementation(libs.llama.android)
+    implementation(libs.llama.kotlin)
 
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit)

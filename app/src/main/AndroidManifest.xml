@@ -18,6 +18,11 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
+    <!-- The GGUF engine (net.ladenthin:llama-android) declares minSdk 28. This app
+         keeps minSdk 26: on Android 8.x the GGUF engine reports a clear error
+         instead of loading, while LiteRT-LM, the demo and API engines keep working. -->
+    <uses-sdk tools:overrideLibrary="net.ladenthin.llama.android" />
+
     <application
         android:name=".ui.PersonalAiApplication"
         android:allowBackup="true"
