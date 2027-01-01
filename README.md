@@ -5,10 +5,20 @@
 Your AI friend, always with you: a native Android chat app where you create
 **personas** — characters with their own personality, tone, and system
 prompt — and link each one to the AI model *you* choose: a local on-device
-model (`.litertlm`, via LiteRT-LM), an OpenAI-compatible API, Anthropic
-Claude, Google Gemini, or another API. Chat · Explore · Create · Be inspired.
+model (`.litertlm` via LiteRT-LM, or any `.gguf` via llama.cpp), an
+OpenAI-compatible API, Anthropic Claude, Google Gemini, or another API.
+Chat · Explore · Create · Be inspired.
 
-## What's inside (v0.4.1)
+## What's inside (v0.5.0)
+
+- **GGUF models, on device** — import or download any `.gguf`
+  (Llama, Qwen, Gemma, Phi…) and it runs fully offline through llama.cpp
+  on the CPU, with token streaming and Stop. The app reads the file's
+  header and picks the engine itself; Model Manager labels every model
+  **LiteRT** or **GGUF**. Six verified GGUF starter downloads are built in.
+- **Readable everywhere** — opaque cards and bubbles, and a Background
+  setting (theme artwork / soft artwork / no background) so text stays
+  legible over any theme.
 
 - **Five languages, fully translated** — English, Japanese, Persian,
   Simplified and Traditional Chinese (359 strings × 5). Every screen,
@@ -34,9 +44,10 @@ Claude, Google Gemini, or another API. Chat · Explore · Create · Be inspired.
   full Material3 colour scheme with bundled background artwork. Not just
   light/dark.
 - **Real engines behind one interface** — a clearly-labelled demo engine
-  (works with zero setup), real on-device inference via LiteRT-LM 0.18.1,
-  and streaming adapters for OpenAI-compatible, Anthropic, and Gemini
-  APIs. No silent fallbacks: real engines surface real errors.
+  (works with zero setup, and always offered as a model choice), on-device
+  inference via LiteRT-LM 0.18.1 and llama.cpp (GGUF), and streaming
+  adapters for OpenAI-compatible, Anthropic, and Gemini APIs. No silent
+  fallbacks: real engines surface real errors.
 - **Unicode + RTL/LTR chat** — per-message automatic direction detection
   (Persian/Arabic/Hebrew render right-to-left), per-chat override field.
 - **Capability-driven UI** — attach/mic/image controls appear only when
@@ -74,6 +85,11 @@ the build still succeeds and Persian falls back to the system font.
 
 `minSdk 26` (Android 8.0), `compileSdk/targetSdk 35`. Toolchain: Kotlin
 2.3.21, AGP 8.13.2, KSP 2.3.15, Gradle 8.14.3 (see `gradle/libs.versions.toml`).
+GGUF models need Android 9 (API 28) — the llama.cpp AAR's floor — and a
+64-bit device; on Android 8.x they report a clear error while everything
+else keeps working. No NDK is required: both inference runtimes ship as
+prebuilt Maven artifacts (which is why the universal APK is ~170 MB; an
+App Bundle splits per ABI).
 Tip for small-RAM machines: `gradle.properties` is tuned for ~4 GB VMs
 (in-process Kotlin compilation, no parallel workers).
 

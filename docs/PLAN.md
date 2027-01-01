@@ -86,10 +86,13 @@ speechOutput, fileUpload, webAccess, tools)`:
 ## Models & providers
 
 - Local: typed absolute path or SAF browse (with the content:// trap
-  warning), context size 512–32768, GPU layer Auto/GPU/CPU, sampler
-  (temperature/topK/topP), capability switches. Test Model performs a
-  REAL engine load for local models (seconds, off main thread) and
-  reports the backend actually in use; API models validate configuration.
+  warning), context size 512–32768, GPU layer Auto/GPU/CPU (LiteRT-LM
+  only; GGUF runs on the CPU), sampler (temperature/topK/topP),
+  capability switches. Two file formats, detected from the file header:
+  `.litertlm`/`.task` (LiteRT-LM) and `.gguf` (llama.cpp). Test Model
+  performs a REAL engine load for local models (seconds, off main thread)
+  and reports the backend actually in use; API models validate
+  configuration.
 - API sources exactly as the mockup: Local Model, OpenAI Compatible API,
   Anthropic Claude, Google Gemini, Other API — all with real streaming
   adapters. Models are user-supplied under their own licenses.

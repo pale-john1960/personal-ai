@@ -23,8 +23,11 @@ this.
    `KexAlgorithms curve25519-sha256` (the default post-quantum KEX stalls
    on MTU-limited networks); portable `openssh-client` works without root
    (`apt-get download` + `dpkg -x`).
-6. Next planned work = Phase 1 in `docs/PLAN.md` (model download,
-   benchmark-lite, Ask Image, Keystore keys, JSON import/export).
+6. Next planned work: GGUF vision (mmproj) and the Adreno OpenCL AAR,
+   Keystore-backed API keys, JSON import/export, per-chat direction UI —
+   see the phase list in `docs/PLAN.md`.
+7. GGUF/llama.cpp facts live in the Session 9 entry at the bottom (engine
+   choice, minSdk override, APK size, limits).
 
 ## 2026-12-03 — Session 1: analysis, build, v0.1 delivered
 
@@ -481,3 +484,103 @@ as it compiled.
 - Verification: `compileDebugKotlin`, `assembleDebug`, `assembleRelease`,
   `apksigner verify`. No emulator in this VM, so the on-device pass remains
   with the owner.
+
+## 2027-01-01 — Session 9: v0.5.0 — GGUF support, chat-open fix, readability
+
+### Context
+Session 8's last three fix commits (crash, manifest, choice parser) were
+pushed from a sandbox with no build toolchain — never compiled, never
+logged. This session had a working toolchain throughout (JDK 17 + SDK 35
+in `/tmp`, `pa-build.sh` wrapper, ~30 s incremental compiles), so every
+change below was compiled, unit-tested and packaged before it was pushed.
+The owner also asked for GGUF model support and re-reported the earlier
+issues.
+
+### Owner feedback — root causes and fixes
+- **"Can't open the chat window / blank screen on Chat"** — two separate
+  bugs. (1) The `ActivityResultRegistryOwner` crash (fixed in session 8 by
+  providing the Activity explicitly; verified compiling here). (2) The real
+  blank chat: **`vm.openChat(chatId)` was never called from any screen**, so
+  the ViewModel never observed the conversation and every chat opened
+  empty. `ChatScreen` now calls it on entry.
+- **Navigation graph race**: the NavHost start destination was derived from
+  a settings value that starts as the default and flips to the stored one a
+  few frames into every cold start, rebuilding the graph mid-session. The
+  start destination is now fixed once, after the persisted settings have
+  been read (`AppViewModel.settingsLoaded`). Empty Favorites/Pinned tabs and
+  empty searches show an empty state instead of a blank area.
+- **"Text hard to read over the background" + "add a no-background option"**
+  — every text-bearing surface is opaque or near-opaque (cards 0.96,
+  bubbles/composer 1.0, list rows 0.94), the scrim is stronger, and a new
+  **Settings → Appearance → Background** offers *Theme artwork*, *Soft
+  artwork* and *No background* (DataStore `background_mode`). The chat's own
+  companion backdrop follows the same mode.
+- **"Default demo removed / unlinked"** — the demo engine was intact but
+  invisible: after *Clear data* the demo companions only came back on the
+  next launch, and nothing pointed at the demo engine. Clearing data now
+  re-seeds immediately; Model Manager shows an always-present "Demo engine"
+  card; the companion editor offers the demo engine as the first model chip.
+- **The three Kotlin warnings** (safe calls in `ChatScreen`, `!!` in
+  `SettingsScreen`) are gone; the build is warning-free.
+- `scripts/fetch-fonts.sh` passed three arguments to `tr` and could never
+  fetch the fonts on Linux; `gradlew` and the scripts were committed without
+  the executable bit. Both fixed.
+
+### GGUF models (new)
+- **Engine**: `GgufEngine` on `net.ladenthin:llama-android:6.0.0` — the
+  java-llama.cpp Android AAR (llama.cpp CPU backend, arm64-v8a **and**
+  x86_64, 16 KB-page aligned, MIT) plus the `llama-kotlin` Flow facade.
+  Chosen over `dev.ffmpegkit-maintained:llama-android` (arm64-only, no
+  streaming or Stop in its free tier) after unpacking both AARs and reading
+  their APIs with `javap`. One model in memory, prompt caching, token
+  streaming, Stop = native cancellation, unload waits for a running decode.
+- **Prompts stay compatible**: the composed system prompt (global → scenario
+  → persona → memories → reply language) and the alternating history are
+  sent as chat **messages**, so llama.cpp applies each model's own chat
+  template (Llama, Qwen, Gemma, Phi…). `HistoryPreparer` is now shared with
+  the LiteRT engine (budget with room reserved for the reply).
+- **Format detection**: `ModelFormatDetector` reads the file's magic bytes
+  (`GGUF` / ZIP header) first and the extension second, so renamed files
+  still land on the right engine. The format is stored on the model
+  (Room schema **v5**, explicit migration; old rows default to LITERT) and
+  shown as a **LiteRT / GGUF chip** in Model Manager; the editor detects it
+  live while a path is typed or picked.
+- **Router**: `EngineRouter` routes local models by format and unloads the
+  other on-device engine first (a phone cannot hold both); `loadedModelName`
+  / `activeBackend` reflect whichever engine is loaded.
+- **Catalog**: six GGUF starter downloads (Gemma 3 270M/1B, Qwen2.5
+  0.5B/1.5B, Llama 3.2 1B/3B — all Q4_K_M except the 270M Q8_0), URLs and
+  sizes verified against the Hugging Face API; SAF import keeps/derives the
+  right extension from the copied file.
+- **minSdk**: the AAR declares 28; the app keeps 26 through a manifest
+  `tools:overrideLibrary`. On Android 8.x the GGUF engine reports the
+  translated `GGUF_UNAVAILABLE` error without touching the native library;
+  LiteRT-LM, the demo and API engines are unaffected. Link/ABI failures
+  (`UnsatisfiedLinkError`) are caught and reported the same way.
+- **APK size**: debug APK 77 MB → 173 MB, because the llama.cpp runtime is
+  bundled for both ABIs (x86_64 serves emulators). An App Bundle splits per
+  ABI, so a phone downloads only arm64.
+- **Limits (honest)**: GGUF vision (mmproj) is not wired — GGUF models are
+  text-only for now; the bundled backend is CPU-only (an OpenCL AAR exists
+  for Adreno and can be added later); no emulator in this VM, so the
+  on-device pass (real token streaming, Stop, a 3B model's speed) remains
+  with the owner.
+
+### Verification
+- `compileDebugKotlin` clean (no warnings), `assembleDebug` (manifest merge
+  keeps `minSdkVersion="26"`; `libjllama.so`/`libllama.so`/`libggml-*` for
+  both ABIs in the APK), `assembleRelease` signed with the owner's release
+  keystore (`keystore.properties` stays gitignored), `apksigner verify`.
+- New JVM unit tests (14): `ModelFormatDetectorTest`, `HistoryPreparerTest`,
+  `GameChoiceParserTest`. The parser tests caught a real bug — bold markers
+  around both the number and the choice (`**1.** **Hide**`) leaked into the
+  chip text — fixed by allowing marker runs on each side.
+- Strings: 387 × 5 languages (`scripts/gen_strings.py`).
+
+### Ops
+- The sandbox has no `ssh` binary and a JRE-only Java; pushes go through a
+  paramiko-based `ssh` shim that pins GitHub's host-key fingerprints, and
+  builds use a JDK 17 fetched into `/tmp/pa_toolchain` (system-wide
+  `pa-build.sh` wrapper). Maven Central still answers 429 here; the
+  Huawei/Tencent mirrors in `settings.gradle.kts` carry the resolution.
+- Version **0.5.0 (versionCode 6)**.

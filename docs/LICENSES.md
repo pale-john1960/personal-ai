@@ -22,7 +22,14 @@ libraries or studied as architectural references — never copied.
 ## Libraries (normal Maven dependencies, intended use)
 
 - **LiteRT-LM** (`com.google.ai.edge.litertlm:litertlm-android`, pinned
-  0.18.1) — Apache 2.0. The on-device inference runtime.
+  0.18.1) — Apache 2.0. The on-device inference runtime for `.litertlm`
+  models.
+- **java-llama.cpp Android AAR** (`net.ladenthin:llama-android` and
+  `net.ladenthin:llama-kotlin`, pinned 6.0.0; https://github.com/bernardladenthin/java-llama.cpp)
+  — MIT. Bundles **llama.cpp / ggml** (MIT, © the ggml authors) as the
+  CPU inference runtime for GGUF models, plus its transitive Java
+  dependencies: Jackson (Apache 2.0), SLF4J (MIT), JSpecify (Apache 2.0),
+  Checker Framework qualifiers (MIT).
 - **Jetpack Compose / Material3 / Room / DataStore / Navigation /
   Activity / Lifecycle / Core-KTX** — Apache 2.0 (AndroidX).
 - **Kotlin stdlib + coroutines** — Apache 2.0 (JetBrains).
@@ -40,9 +47,11 @@ libraries or studied as architectural references — never copied.
 
 ## Models (never bundled)
 
-Users supply their own model files (e.g. `.litertlm` from Hugging Face),
-each governed by its own license (Gemma Terms of Use, Llama Community
-License, etc.), accepted where the user obtains the model. This app
+Users supply their own model files (`.litertlm` or `.gguf` from Hugging
+Face or their own storage), each governed by its own license (Gemma Terms
+of Use, Llama Community License, Apache 2.0, etc.), accepted where the user
+obtains the model. The built-in catalog only lists download URLs and the
+license family of each file. This app
 neither distributes models nor mediates their licenses. The Model Manager
 shows a reminder: *"Models are supplied by you and governed by their own
 licenses — check the model's license before importing."*

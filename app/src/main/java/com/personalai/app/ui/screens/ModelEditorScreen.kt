@@ -247,20 +247,22 @@ fun ModelEditorScreen(
                 if (localPath.startsWith("/storage/") || localPath.startsWith("/sdcard/")) {
                     androidx.compose.material3.TextButton(onClick = {
                         // API 30+: open the All-files-access page for this app.
-                        val intent = android.content.Intent(
-                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            android.net.Uri.parse("package:${context.packageName}"),
-                        )
-                        runCatching { context.startActivity(intent) }
-                            .onFailure {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(
-                                            android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                            val intent = android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                android.net.Uri.parse("package:${context.packageName}"),
+                            )
+                            runCatching { context.startActivity(intent) }
+                                .onFailure {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION
+                                            )
                                         )
-                                    )
+                                    }
                                 }
-                            }
+                        }
                         vm.notify("Enable \"Allow access to manage all files\", then test again.")
                     }) {
                         Icon(Icons.Rounded.FolderOpen, null, Modifier.height(16.dp))
@@ -388,16 +390,16 @@ fun ModelEditorScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            CapabilitySwitch("Vision input (Ask Image)", caps.visionInput) {
+            CapabilitySwitch(stringResource(R.string.model_cap_vision), caps.visionInput) {
                 caps = caps.copy(visionInput = it)
             }
             CapabilitySwitch(stringResource(R.string.model_cap_image_gen), caps.imageGeneration) {
                 caps = caps.copy(imageGeneration = it)
             }
-            CapabilitySwitch("Speech input (model audio)", caps.speechInput) {
+            CapabilitySwitch(stringResource(R.string.model_cap_speech_in), caps.speechInput) {
                 caps = caps.copy(speechInput = it)
             }
-            CapabilitySwitch("Speech output (TTS)", caps.speechOutput) {
+            CapabilitySwitch(stringResource(R.string.model_cap_speech_out), caps.speechOutput) {
                 caps = caps.copy(speechOutput = it)
             }
             CapabilitySwitch(stringResource(R.string.model_cap_files), caps.fileUpload) {

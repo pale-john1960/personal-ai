@@ -22,10 +22,16 @@ ui/ (Compose screens, ViewModels, theme)
 - `engine/` — `InferenceEngine.kt` (contract + capability + chunk types),
   `DemoEngine.kt` (scenario-aware demo, streaming + choices + art),
   `LiteRtLmEngine.kt` (real on-device LiteRT-LM inference),
+  `GgufEngine.kt` (GGUF inference via llama.cpp / java-llama.cpp's Android
+  AAR: chat messages + the model's own chat template, prompt caching,
+  Flow streaming, native cancellation),
+  `History.kt` (shared history budgeting + alternation for both on-device
+  engines), `ModelFormatDetector.kt` (magic-byte file format detection),
   `OpenAiApiEngine.kt`, `AnthropicEngine.kt`, `GeminiEngine.kt` (real
   streaming adapters, HttpURLConnection + org.json, zero extra deps),
-  `EngineRouter.kt` (per-model routing — no silent demo fallbacks),
-  `ModelFileValidator.kt`.
+  `EngineRouter.kt` (per-model routing by source and file format — no
+  silent demo fallbacks), `ModelFileValidator.kt`, `ModelCatalog.kt`
+  (verified LiteRT-LM and GGUF starter downloads).
 - `ui/` — `MainActivity.kt` (nav + drawer), `AppViewModel.kt` (the hub),
   `theme/Theme.kt` (8 themes), `components/` (artwork loader, avatar,
   glass card, chips), `screens/` (one file per screen).
@@ -37,8 +43,10 @@ cold builds; revisit if the object graph grows).
 ## Entities
 
 - **AiModel**(id, name, source: LOCAL/OPENAI_COMPATIBLE/ANTHROPIC/GEMINI/
-  OTHER_API, localPath?, baseUrl?, remoteModelName?, apiKey?, contextSize,
-  gpuLayers, temperature/topK/topP, capabilities, createdAt)
+  OTHER_API, format: LITERT/GGUF (local files only; detected from the file's
+  magic bytes, Room schema v5), localPath?, baseUrl?, remoteModelName?,
+  apiKey?, contextSize, gpuLayers, temperature/topK/topP, historyTurns,
+  capabilities, createdAt)
 - **Persona**(id, name, tagline, description, personalityTraits, tone,
   systemPrompt, scenarioId, modelId → AiModel, avatarAsset?, greeting?,
   isFavorite, createdAt)
@@ -84,12 +92,22 @@ interface InferenceEngine {
   `Text` chunks. One Engine per loaded model (kept alive between turns),
   conversations per request (isolation over KV-cache speed). All
   engine/conversation operations serialised through a Mutex.
+- **GgufEngine** — one `LlamaModel` per loaded `.gguf`, kept alive
+  between turns and closed on unload (native memory is not GC-managed).
+  Each request is `InferenceParameters.withMessages(system, history +
+  user turn)` with `cachePrompt`, so llama.cpp applies the model's own chat
+  template; tokens stream through `generateChatFlow` (llama-kotlin) and a
+  collector cancellation stops the native generation. CPU backend, 4
+  threads capped by the core count, GPU layers 0. API 28+ (manifest
+  override keeps the app at minSdk 26; older devices get a typed error).
 - **OpenAiApiEngine / AnthropicEngine / GeminiEngine** — real streaming
   SSE adapters over each provider's native wire format (system prompt is a
   first-class field in all three). Zero dependencies beyond org.json.
 - **EngineRouter** — the ViewModel's single engine; routes by the
-  persona's linked model. Demo answers ONLY for no-model/demo records;
-  real engines surface real errors with Retry.
+  persona's linked model (source, then file format: GGUF → GgufEngine,
+  LiteRT-LM → LiteRtLmEngine). Switching format unloads the other on-device
+  engine first. Demo answers ONLY for no-model/demo records; real engines
+  surface real errors with Retry.
 
 ## Theming
 
